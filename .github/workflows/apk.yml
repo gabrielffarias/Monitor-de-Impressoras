@@ -1,0 +1,67 @@
+name: App Android (APK)
+
+on:
+  push:
+    branches: [main]
+    paths: ['app-android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04   # já vem com o Android SDK
+    defaults:
+      run:
+        working-directory: app-android
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Android SDK
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      # Com os segredos ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_PASSWORD cadastrados, todo APK sai com a
+      # mesma assinatura e a versão nova instala por cima da antiga. Sem eles, usa uma chave de teste.
+      - name: Assinatura
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > app.keystore
+          else
+            echo "::warning::Sem os segredos da assinatura: usando chave de teste (cada versão pede desinstalar a anterior)"
+            KS_PASS=chave-de-teste
+            keytool -genkeypair -keystore app.keystore -alias monitor -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Teste" > /dev/null
+          fi
+          printf 'storeFile=app.keystore\nstorePassword=%s\nkeyAlias=monitor\nkeyPassword=%s\n' "$KS_PASS" "$KS_PASS" > keystore.properties
+
+      - name: Compilar APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../monitor-impressoras.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monitor-impressoras-apk
+          path: monitor-impressoras.apk
+
+      - name: Publicar release (link direto para baixar no celular)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v1.0.${{ github.run_number }}
+          name: App Android 1.0.${{ github.run_number }}
+          body: Baixe o `monitor-impressoras.apk` abaixo e instale no celular. Na primeira vez ele pede o site do painel, o usuário e a senha.
+          files: monitor-impressoras.apk
+          make_latest: true

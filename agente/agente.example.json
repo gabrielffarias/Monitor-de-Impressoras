@@ -1,0 +1,7 @@
+{
+  "api": "https://seu-painel.vercel.app",
+  "token": "o mesmo valor do AGENT_TOKEN da Vercel",
+  "comunidade": "public",
+  "proxy": "",
+  "paralelo": 8
+}

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatórios · Impressoras</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+<style>
+  :root { --bg:#0a0d12; --card:#121821; --line:#1f2733; --txt:#e8edf3; --mut:#8a96a8; --azul:#2563eb; --ok:#2fbf71; --crit:#ff4d4f; --baixo:#f5b000; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; max-width: 1250px; margin: 0 auto; }
+  h1 { font-size: 22px; } .mut { color: var(--mut); font-size: 13px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .kpi b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .kpi.alerta b { color: var(--crit); } .kpi.aviso b { color: var(--baixo); }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .box h2 { font-size: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  select { background: #0b1017; border: 1px solid var(--line); color: var(--txt); border-radius: 7px; padding: 8px 10px; font: inherit; }
+  button { background: #1f2937; color: var(--txt); border: 1px solid var(--line); border-radius: 7px; padding: 8px 13px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.peq { padding: 4px 9px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tabela { overflow-x: auto; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; }
+  .tag.parada { background: #3a1214; color: #ffb4b6; } .tag.sobrecarregada { background: #3a2b07; color: #ffd166; } .tag.pouco { background: #1f2937; color: var(--mut); }
+  .barra { height: 7px; background: #222b37; border-radius: 99px; overflow: hidden; min-width: 80px; } .barra i { display: block; height: 100%; background: #4a7fd6; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: #3a1214; color: #ffb4b6; display: none; } .msg.on { display: block; }
+  a { color: #7aa7ff; }
+</style>
+<script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
+<style>.embed body { padding: 4px 2px; } .embed .nav, .embed header h1 { display: none; } .embed header { margin-bottom: 8px; }</style>
+</head>
+<body>
+<header><h1>📊 Relatórios</h1>
+  <div class="acoes"><select id="mes"></select><a class="nav" href="/admin"><button>← Admin</button></a><a class="nav" href="/estoque"><button>Estoque</button></a></div></header>
+<div id="msg" class="msg"></div>
+<div id="app"><p class="mut">Carregando…</p></div>
+<script src="/xlsx.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR');
+const data = iso => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nomeMes = m => { const [a, b] = m.split('-'); return `${NOMES_MES[Number(b) - 1]} de ${a}`; };
+let token = null; try { token = localStorage.getItem('sessao'); } catch {}
+let R = null;
+
+async function carregar(mes) {
+  if (!token) { location.href = '/admin'; return; }
+  const r = await fetch('/api/admin/relatorio' + (mes ? '?mes=' + mes : ''), { headers: { 'x-sessao': token } });
+  if (r.status === 401) { (window.top || window).location.href = '/admin'; return; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('#msg').textContent = j.erro || 'Erro ' + r.status; $('#msg').classList.add('on'); return; }
+  R = j; render();
+}
+
+const nome = p => p.apelido || p.nome_snmp || p.ip;
+const pb = p => (p.paginas.a4_pb ?? 0) + (p.paginas.a3_pb ?? 0);
+const cor = p => (p.paginas.a4_cor ?? 0) + (p.paginas.a3_cor ?? 0);
+
+function porSetor() {
+  const m = new Map();
+  for (const p of R.impressoras) {
+    const k = p.setor || '(sem edifício)';
+    const s = m.get(k) || { setor: k, imps: 0, total: 0, pb: 0, cor: 0, toner: 0, trocas: 0, suspeitas: 0, semDado: 0 };
+    s.imps++;
+    if (p.paginas.total == null) s.semDado++; else { s.total += p.paginas.total; s.pb += pb(p); s.cor += cor(p); }
+    s.toner += p.trocas.toner; s.trocas += p.trocas.total; s.suspeitas += p.trocas.suspeitas;
+    m.set(k, s);
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total);
+}
+
+function render() {
+  $('#mes').innerHTML = R.meses.map(m => `<option value="${m}" ${m === R.mes ? 'selected' : ''}>${nomeMes(m)}</option>`).join('');
+  const setores = porSetor(), max = Math.max(1, ...setores.map(s => s.total));
+  const total = setores.reduce((t, s) => t + s.total, 0);
+  const paradas = R.impressoras.filter(p => p.situacao_uso === 'parada');
+  const sobre = R.impressoras.filter(p => p.situacao_uso === 'sobrecarregada');
+  const marcadas = R.impressoras.filter(p => p.situacao_uso);
+  const semFech = R.impressoras.filter(p => !p.ini).length;
+  $('#app').innerHTML = `
+    <div class="resumo">
+      <div class="kpi"><b>${fmt(total)}</b><span class="mut">páginas em ${nomeMes(R.mes)}</span></div>
+      <div class="kpi ${paradas.length ? 'alerta' : ''}"><b>${paradas.length}</b><span class="mut">paradas há 7 dias</span></div>
+      <div class="kpi ${sobre.length ? 'aviso' : ''}"><b>${sobre.length}</b><span class="mut">sobrecarregadas</span></div>
+      <div class="kpi ${R.suspeitas.length ? 'aviso' : ''}"><b>${R.suspeitas.length}</b><span class="mut">trocas antes da hora</span></div>
+    </div>
+
+    <div class="box"><h2>Por edifício<span class="acoes"><button class="peq" data-a="xlsSetor">Exportar Excel</button></span></h2>
+      <div class="tabela"><table><thead><tr><th>Edifício</th><th class="n">Impressoras</th><th class="n">Páginas</th><th></th><th class="n">P&amp;B</th><th class="n">Cor</th><th class="n">Trocas de toner</th><th class="n">Antes da hora</th></tr></thead><tbody>
+      ${setores.map(s => `<tr><td>${esc(s.setor)}</td><td class="n">${s.imps}${s.semDado ? ` <span class="mut">(${s.semDado} sem leitura)</span>` : ''}</td>
+        <td class="n">${fmt(s.total)}</td><td style="width:18%"><div class="barra"><i style="width:${Math.round(s.total / max * 100)}%"></i></div></td>
+        <td class="n">${fmt(s.pb)}</td><td class="n">${fmt(s.cor)}</td><td class="n">${s.toner || ''}</td><td class="n">${s.suspeitas || ''}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="mut">Nenhuma impressora.</td></tr>'}
+      </tbody></table></div>
+      <p class="mut" style="margin-top:8px">Páginas = diferença entre a primeira e a última leitura do mês de cada impressora.${R.mes === R.meses[0] ? ' O mês atual ainda está correndo.' : ''}</p>
+    </div>
+
+    <div class="box"><h2>Uso nos últimos 7 dias</h2>
+      ${marcadas.length ? `<div class="tabela"><table><thead><tr><th>Impressora</th><th>Edifício</th><th class="n">Páginas/dia</th><th>Situação</th></tr></thead><tbody>
+        ${marcadas.map(p => `<tr><td><a href="/ficha?id=${p.id}" target="_blank">${esc(nome(p))}</a><div class="mut">${esc(p.ip)}</div></td><td>${esc(p.setor || '')}</td>
+          <td class="n">${fmt(p.uso.porDia)}</td><td><span class="tag ${p.situacao_uso === 'pouco uso' ? 'pouco' : p.situacao_uso}">${p.situacao_uso}</span>
+          <div class="mut">${p.situacao_uso === 'parada' ? 'Nenhuma página na semana. Dá para remanejar ou ver se está com problema.' : p.situacao_uso === 'sobrecarregada' ? 'Imprime bem mais que as outras. Candidata a reforço.' : 'Usa muito pouco perto das outras.'}</div></td></tr>`).join('')}
+      </tbody></table></div>` : `<p class="mut">${R.mediana_dia == null ? 'Ainda juntando dados. Precisa de pelo menos 5 dias de leitura.' : 'Nenhuma impressora fora do normal.'}</p>`}
+      ${R.mediana_dia != null ? `<p class="mut" style="margin-top:8px">Uma impressora típica do parque imprime ~${fmt(R.mediana_dia)} páginas por dia.</p>` : ''}
+    </div>
+
+    ${R.suspeitas.length ? `<div class="box"><h2>Trocas antes da hora</h2>
+      <p class="mut" style="margin-bottom:8px">Suprimento trocado ainda com mais de 15%. Pode ser desperdício, defeito ou alguém levando para outro lugar.</p>
+      <div class="tabela"><table><thead><tr><th>Quando</th><th>Impressora</th><th>Suprimento</th><th>Detalhe</th></tr></thead><tbody>
+      ${R.suspeitas.map(t => `<tr><td class="mut">${data(t.criado_em)}</td><td><a href="/ficha?id=${t.printer_id}" target="_blank">${esc(t.impressora)}</a></td>
+        <td>${esc(String(t.suprimento).replace(/,?\s*PN\s+\S+/i, ''))}<div class="mut">${esc(t.item || '')}</div></td><td class="mut">${esc(t.obs || '')}</td></tr>`).join('')}
+      </tbody></table></div></div>` : ''}
+
+    <div class="box"><h2>Fechamento de contadores · ${nomeMes(R.mes)}<span class="acoes"><button class="peq" data-a="xlsImp">Exportar Excel</button></span></h2>
+      <div class="tabela"><table><thead><tr><th>Patrimônio</th><th>Impressora</th><th>Edifício</th><th class="n">Contador inicial</th><th class="n">Contador final</th><th class="n">Páginas</th><th class="n">P&amp;B</th><th class="n">Cor</th><th class="n">Trocas</th></tr></thead><tbody>
+      ${R.impressoras.map(p => `<tr><td>${esc(p.patrimonio || '—')}</td><td><a href="/ficha?id=${p.id}" target="_blank">${esc(nome(p))}</a><div class="mut">${esc([p.ip, p.modelo].filter(Boolean).join(' · '))}</div></td>
+        <td>${esc(p.setor || '')}</td>
+        <td class="n">${fmt(p.ini?.total)}<div class="mut">${data(p.ini_em)}</div></td><td class="n">${fmt(p.fim?.total)}<div class="mut">${data(p.fim_em)}</div></td>
+        <td class="n"><b>${fmt(p.paginas.total)}</b></td><td class="n">${p.paginas.total == null ? '—' : fmt(pb(p))}</td><td class="n">${p.paginas.total == null ? '—' : fmt(cor(p))}</td>
+        <td class="n">${p.trocas.total || ''}${p.trocas.suspeitas ? ` <span class="tag sobrecarregada">${p.trocas.suspeitas} antes</span>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="mut" style="margin-top:8px">O contador inicial é a primeira leitura do mês (no 1º dia útil, dentro do horário de monitoramento). O final é a última leitura até agora.${semFech ? ` ${semFech} impressora(s) ainda sem leitura neste mês.` : ''}</p>
+    </div>`;
+}
+
+function exportarImp() {
+  const cab = ['Patrimônio', 'IP', 'Apelido', 'Edifício', 'Modelo', 'Serial', 'Contador inicial', 'Lido em (inicial)', 'Contador final', 'Lido em (final)',
+    'Páginas no mês', 'A4 P&B', 'A4 cor', 'A3 P&B', 'A3 cor', 'Trocas no mês', 'Trocas de toner', 'Trocas antes da hora', 'Páginas/dia (7 dias)', 'Situação de uso'];
+  const linhas = R.impressoras.map(p => [p.patrimonio || '', p.ip, p.apelido || '', p.setor || '', p.modelo || '', p.serial || '',
+    p.ini?.total ?? '', p.ini_em ? new Date(p.ini_em).toLocaleString('pt-BR') : '', p.fim?.total ?? '', p.fim_em ? new Date(p.fim_em).toLocaleString('pt-BR') : '',
+    p.paginas.total ?? '', p.paginas.a4_pb ?? '', p.paginas.a4_cor ?? '', p.paginas.a3_pb ?? '', p.paginas.a3_cor ?? '',
+    p.trocas.total, p.trocas.toner, p.trocas.suspeitas, p.uso?.porDia ?? '', p.situacao_uso || '']);
+  baixarXlsx(`fechamento-${R.mes}.xlsx`, cab, linhas, 'Fechamento');
+}
+function exportarSetor() {
+  const cab = ['Edifício', 'Impressoras', 'Páginas', 'P&B', 'Cor', 'Trocas de toner', 'Trocas no mês', 'Trocas antes da hora'];
+  baixarXlsx(`edificios-${R.mes}.xlsx`, cab, porSetor().map(s => [s.setor, s.imps, s.total, s.pb, s.cor, s.toner, s.trocas, s.suspeitas]), 'Edifícios');
+}
+
+$('#mes').onchange = e => carregar(e.target.value);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || !R) return;
+  if (b.dataset.a === 'xlsImp') exportarImp();
+  if (b.dataset.a === 'xlsSetor') exportarSetor();
+});
+carregar();
+</script>
+</body>
+</html>

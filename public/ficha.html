@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha da impressora</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗂️</text></svg>">
+<style>
+  :root { --bg:#0a0d12; --card:#121821; --line:#1f2733; --txt:#e8edf3; --mut:#8a96a8; --azul:#2563eb; --ok:#2fbf71; --crit:#ff4d4f; --baixo:#f5b000;
+          --k:#e9edf2; --c:#17b8e6; --m:#e6338a; --y:#f2d200; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; max-width: 1100px; margin: 0 auto; }
+  .mut { color: var(--mut); font-size: 13px; }
+  header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 18px; }
+  h1 { font-size: 24px; } h2 { font-size: 15px; margin-bottom: 10px; }
+  .status { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; margin-left: 8px; vertical-align: middle; }
+  .status.on { background: #13301f; color: #8ff0b8; } .status.off { background: #3a1214; color: #ffb4b6; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .info { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; font-size: 14px; }
+  .info span:nth-child(odd) { color: var(--mut); }
+  .sup { display: grid; grid-template-columns: 12em 1fr 4.6em; gap: 10px; align-items: center; margin-bottom: 4px; font-size: 14px; }
+  .sup .rot { color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barra { height: 9px; background: #222b37; border-radius: 99px; overflow: hidden; } .barra i { display: block; height: 100%; }
+  .sup .pct { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sup.crit .pct { color: var(--crit); } .sup.baixo .pct { color: var(--baixo); }
+  .prev { grid-column: 2 / 4; font-size: 12px; color: var(--mut); margin: -2px 0 6px; }
+  .prev b { color: var(--txt); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; color: var(--mut); text-transform: uppercase; letter-spacing: .05em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .ev { display: grid; grid-template-columns: 7.5em 1.6em 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .ev .q { color: var(--mut); font-size: 12px; }
+  .tabela { overflow-x: auto; }
+  textarea { width: 100%; background: #0b1017; border: 1px solid var(--line); color: var(--txt); border-radius: 7px; padding: 8px 10px; font: inherit; min-height: 60px; }
+  button { background: var(--azul); color: #fff; border: 0; border-radius: 7px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  .bom { color: var(--ok); } .ruim { color: #ff9a9a; }
+  .erro { padding: 40px; text-align: center; color: var(--mut); }
+  a { color: #7aa7ff; }
+</style>
+</head>
+<body>
+<div id="app"><p class="mut">Carregando…</p></div>
+<script src="/pt.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR');
+const quando = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const COR = { preto: 'var(--k)', ciano: 'var(--c)', magenta: 'var(--m)', amarelo: 'var(--y)' };
+const ROT = { preto: 'Toner Preto', ciano: 'Toner Ciano', magenta: 'Toner Magenta', amarelo: 'Toner Amarelo' };
+const ICONE = { troca: '🔄', offline: '⚫', voltou: '🟢', erro: '⚠️', nota: '📝' };
+const id = new URL(location.href).searchParams.get('id');
+let sessao = null, chave = null; try { sessao = localStorage.getItem('sessao'); chave = localStorage.getItem('chave'); } catch {}
+const nomeCurto = n => PT.nome(n);
+const ehResiduo = s => s.tipo === 'residuo' || /waste|res[ií]duo/i.test(s.nome || '');
+const ehCilindro = s => s.tipo === 'cilindro' || /drum|imaging|iu kit|cilindro/i.test(s.nome || '');
+
+async function api(metodo, corpo) {
+  const r = await fetch('/api/ficha?id=' + encodeURIComponent(id), { method: metodo, headers: { 'x-sessao': sessao || '', 'x-chave': chave || '', 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+  return j;
+}
+
+function render(F) {
+  const p = F.impressora, d = p.dados || {}, k = d.contadores || {}, lim = F.limites;
+  document.title = `Ficha · ${p.apelido || d.nome || p.ip}`;
+  const nivel = pct => pct === null ? '' : pct <= lim.critico ? 'crit' : pct <= lim.baixo ? 'baixo' : '';
+  // rendimento médio por suprimento nesta impressora
+  const rend = {};
+  for (const t of F.trocas) if (t.rendimento > 0) (rend[t.suprimento] ||= []).push(t.rendimento);
+  const sup = (d.suprimentos || []).map(s => {
+    const pv = F.previsao[s.nome], r = rend[s.nome];
+    const data = pv ? new Date(Date.now() + pv.dias * 86400000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+    const res = ehResiduo(s), ch = res && s.pct !== null ? Math.round(100 - s.pct) : null;
+    const cls = res ? (ch >= 90 ? 'baixo' : '') : s.tipo === 'toner' ? nivel(s.pct) : ehCilindro(s) ? '' : (nivel(s.pct) && 'baixo');
+    return `<div class="sup ${cls}"><span class="rot" title="${esc(s.nome)}">${esc(s.tipo === 'toner' && ROT[s.cor] ? ROT[s.cor] : nomeCurto(s.nome))}</span>
+      <div class="barra"><i style="width:${res ? (ch ?? 0) : s.pct ?? (s.estado === 'ok' ? 100 : 0)}%;background:${s.tipo === 'toner' ? (COR[s.cor] || '#9aa3af') : '#7d8ca3'};${s.pct === null ? 'opacity:.25' : ''}"></i></div>
+      <span class="pct">${s.pct === null ? (s.estado === 'ok' ? 'ok' : '—') : res ? ch + '% cheio' : Math.round(s.pct) + '%'}</span>
+      ${pv || r ? `<div class="prev">${pv ? `acaba em <b>~${pv.dias} dia${pv.dias === 1 ? '' : 's'}</b> (${data}) · gasta ~${String(pv.porDia).replace('.', ',')}%/dia` : ''}${pv && r ? ' · ' : ''}${r ? `rende em média <b>${fmt(Math.round(r.reduce((a, b) => a + b, 0) / r.length))} págs</b> (${r.length} troca${r.length > 1 ? 's' : ''})` : ''}</div>` : ''}</div>`;
+  }).join('');
+  const cont = [['Total', k.total], ['A4 P&B', k.a4_pb], ['A4 cor', k.a4_cor], ['A3 P&B', k.a3_pb], ['A3 cor', k.a3_cor], ['Scans', k.scans]].filter(x => x[1] != null && (x[0].startsWith('A3') ? x[1] > 0 : true));
+  $('#app').innerHTML = `
+    <header><div><h1>${esc(p.apelido || d.nome || p.ip)}<span class="status ${p.online ? 'on' : 'off'}">${p.online ? 'online' : p.online === false ? 'sem resposta' : 'aguardando'}</span></h1>
+      <div class="mut">${esc([p.setor || d.local, p.ip, d.modelo].filter(Boolean).join(' · '))}</div></div>
+      <div class="mut">${F.admin ? '<a href="/admin">Admin</a> · <a href="/estoque">Estoque</a> · ' : ''}<a href="/">Painel</a></div></header>
+    <div class="grid">
+      <div>
+        <div class="box"><h2>Suprimentos</h2>${sup || '<p class="mut">Sem leitura ainda.</p>'}
+          ${Object.keys(F.previsao).length ? '' : '<p class="mut" style="margin-top:8px">A previsão aparece depois de uns 3 dias de leituras.</p>'}</div>
+        <div class="box"><h2>Equipamento</h2><div class="info">
+          <span>Patrimônio</span><span>${esc(p.patrimonio || '—')}</span><span>Serial</span><span>${esc(d.serial || '—')}</span>
+          <span>Modelo</span><span>${esc(d.modelo || '—')}</span><span>Nome na rede</span><span>${esc(d.nome || '—')}</span>
+          <span>Local (impressora)</span><span>${esc(d.local || '—')}</span><span>Edifício</span><span>${esc(p.setor || '—')}</span>
+          <span>Última leitura</span><span>${p.atualizado_em ? quando(p.atualizado_em) : '—'}</span>
+          ${p.observacao ? `<span>Observação</span><span>${esc(p.observacao)}</span>` : ''}
+          ${cont.map(x => `<span>${x[0]}</span><span>${fmt(x[1])}</span>`).join('')}
+        </div></div>
+      </div>
+      <div>
+        <div class="box"><h2>Trocas e rendimento</h2>
+          ${F.trocas.length ? `<div class="tabela"><table><thead><tr><th>Quando</th><th>Suprimento</th><th class="n">Rendeu</th><th class="n">Prometido</th></tr></thead><tbody>
+          ${F.trocas.map(t => {
+            const pc = t.rendimento && t.rendimento_nominal ? Math.round(t.rendimento / t.rendimento_nominal * 100) : null;
+            return `<tr><td class="mut">${quando(t.criado_em)}</td><td>${esc(nomeCurto(t.suprimento))}<div class="mut">${esc(t.item || 'sem item no estoque')}</div></td>
+              <td class="n">${t.rendimento ? fmt(t.rendimento) + ' págs' : '<span class="mut">1ª troca</span>'}</td>
+              <td class="n">${t.rendimento_nominal ? fmt(t.rendimento_nominal) + (pc ? ` <span class="${pc >= 90 ? 'bom' : 'ruim'}">(${pc}%)</span>` : '') : '—'}</td></tr>`; }).join('')}
+          </tbody></table></div>` : '<p class="mut">Nenhuma troca registrada ainda. A partir da 2ª troca de cada suprimento aparece quanto ele rendeu.</p>'}</div>
+        <div class="box"><h2>Histórico</h2>
+          ${F.admin ? `<form id="fNota" style="display:grid;gap:8px;margin-bottom:10px"><textarea name="texto" placeholder="Anotar algo nesta impressora (visita, peça trocada, reclamação...)"></textarea><div><button>Anotar</button></div></form>` : ''}
+          ${F.eventos.map(e => `<div class="ev"><span class="q">${quando(e.criado_em)}</span><span>${ICONE[e.tipo] || '•'}</span><span>${esc(e.tipo === 'erro' ? PT.aviso(e.texto) : e.texto)}${e.tipo === 'nota' ? ` <span class="mut">— ${esc(e.usuario)}</span>` : ''}</span></div>`).join('') || '<p class="mut">Nada registrado ainda.</p>'}
+        </div>
+      </div>
+    </div>`;
+  const f = $('#fNota');
+  if (f) f.onsubmit = async e => { e.preventDefault(); try { await api('POST', { texto: f.texto.value }); carregar(); } catch (err) { alert(err.message); } };
+}
+
+async function carregar() {
+  if (!id) return $('#app').innerHTML = '<div class="erro">Impressora não informada.</div>';
+  try { render(await api('GET')); }
+  catch (e) { $('#app').innerHTML = `<div class="erro">${esc(e.message)}. Abra pelo painel ou entre no <a href="/admin">admin</a>.</div>`; }
+}
+carregar();
+</script>
+</body>
+</html>

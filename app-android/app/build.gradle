@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'app.monitor.impressoras'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId 'app.monitor.impressoras'
+        minSdk 26
+        targetSdk 36
+        versionCode ((System.getenv('VERSION_CODE') ?: '1') as Integer)
+        versionName '1.0.' + (System.getenv('VERSION_CODE') ?: '1')
+    }
+
+    // Assinatura: o GitHub Actions monta o keystore a partir dos segredos do repositório
+    // (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD). Sem eles, assina com uma chave
+    // de teste gerada na hora (instala normal, mas cada versão nova pede desinstalar a anterior).
+    def ks = new Properties()
+    def ksFile = rootProject.file('keystore.properties')
+    if (ksFile.exists()) ks.load(new FileInputStream(ksFile))
+    signingConfigs {
+        release {
+            storeFile rootProject.file(ks['storeFile'] ?: 'app.keystore')
+            storePassword ks['storePassword']
+            keyAlias ks['keyAlias']
+            keyPassword ks['keyPassword']
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

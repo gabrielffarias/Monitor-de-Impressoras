@@ -1,0 +1,37 @@
+name: Agente (Windows e Linux)
+
+on:
+  push:
+    branches: [main]
+    paths: ['agente/**', '.github/workflows/agente.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  agente:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: agente
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agente/go.mod
+      - name: Testes
+        run: go test ./...
+      - name: Compilar
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../agente.exe .
+          GOOS=linux   GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../agente-linux .
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: agente-v1.${{ github.run_number }}
+          name: Agente 1.${{ github.run_number }}
+          body: "`agente.exe` para o servidor de impressão Windows (ou `agente-linux`). Junto com ele vai um `agente.json` — veja o modelo em `agente/agente.example.json`."
+          files: |
+            agente.exe
+            agente-linux
+          make_latest: false

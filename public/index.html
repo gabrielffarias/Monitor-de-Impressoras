@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impressoras</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖨️</text></svg>">
+<style>
+  :root {
+    --bg: #0a0d12; --card: #121821; --line: #1f2733;
+    --txt: #e8edf3; --mut: #8a96a8; --dim: #5b6676;
+    --ok: #2fbf71; --baixo: #f5b000; --crit: #ff4d4f; --off: #6b7280; --erro: #ff8a3d;
+    --k: #e9edf2; --c: #17b8e6; --m: #e6338a; --y: #f2d200;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--txt); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: 1.1vw 1.3vw; font-size: clamp(12px, 0.82vw, 20px); }
+  .num { font-variant-numeric: tabular-nums; }
+  .embed body { padding: 2px; font-size: clamp(12px, 0.9vw, 16px); }
+
+  header { display: flex; align-items: center; gap: 1em; margin-bottom: .9em; flex-wrap: wrap; }
+  header h1 { font-size: 1.5em; font-weight: 700; }
+  .resumo { display: flex; gap: .5em; flex-wrap: wrap; }
+  .pill { display: flex; align-items: baseline; gap: .4em; padding: .3em .75em; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: .95em; color: var(--mut); }
+  .pill b { color: var(--txt); font-size: 1.25em; }
+  .pill.crit b { color: var(--crit); } .pill.baixo b { color: var(--baixo); } .pill.off b { color: #9aa3af; } .pill.erro b { color: var(--erro); } .pill.ok b { color: var(--ok); }
+  .direita { margin-left: auto; display: flex; align-items: center; gap: 1em; color: var(--mut); }
+  .relogio { font-size: 1.6em; color: var(--txt); font-weight: 600; }
+  .agente { display: flex; align-items: center; gap: .45em; font-size: .9em; }
+  .dot { width: .65em; height: .65em; border-radius: 50%; background: var(--ok); flex: none; }
+  .dot.ruim { background: var(--crit); animation: pisca 1.2s infinite; }
+  @keyframes pisca { 50% { opacity: .25; } }
+  .faixa { display: none; padding: .7em 1em; border-radius: .6em; margin-bottom: .8em; font-weight: 600; background: #3a1214; border: 1px solid #6b1d21; color: #ffb4b6; }
+  .faixa.on { display: block; }
+  .pausa { padding: .6em 1em; border-radius: .6em; margin-bottom: .8em; background: #141c27; border: 1px solid var(--line); color: var(--mut); }
+
+  /* impressoras sem comunicação: só uma faixa */
+  .semCom { display: flex; flex-wrap: wrap; align-items: center; gap: .4em .5em; padding: .55em .8em; margin-bottom: .9em; border-radius: .6em;
+            background: #241c06; border: 1px solid #5c4710; color: #ffd166; font-size: .92em; }
+  .semCom > b { margin-right: .3em; }
+  .semCom .chip { background: #33280a; border: 1px solid #5c4710; border-radius: .4em; padding: .15em .55em; cursor: pointer; white-space: nowrap; color: #ffe2a0; }
+  .semCom .chip span { color: #b8a15e; font-size: .9em; }
+
+  h2 { font-size: .8em; text-transform: uppercase; letter-spacing: .12em; color: var(--mut); font-weight: 600; margin: .3em 0 .55em; }
+  .grade { display: grid; gap: .6em; grid-template-columns: repeat(auto-fill, minmax(14.5em, 1fr)); margin-bottom: 1.1em; }
+
+  /* cards compactos e do mesmo tamanho */
+  .card { height: 12.5em; background: var(--card); border: 1px solid var(--line); border-left: .3em solid var(--ok); border-radius: .6em;
+          padding: .55em .75em; display: flex; flex-direction: column; gap: .3em; min-width: 0; cursor: pointer; overflow: hidden; }
+  .card:hover { border-color: #33404f; }
+  .card.crit { border-left-color: var(--crit); background: linear-gradient(90deg, #2a1215 0%, var(--card) 45%); }
+  .card.baixo { border-left-color: var(--baixo); }
+  .card.erro { border-left-color: var(--erro); }
+  .card.novo { border-left-color: var(--dim); }
+  .topo { display: flex; justify-content: space-between; gap: .4em; align-items: center; min-width: 0; }
+  .nome { font-weight: 700; font-size: 1.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod { color: #c9d3e0; font-size: .8em; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .05em; }
+  .sub { color: var(--mut); font-size: .78em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .direitaCard { display: flex; align-items: center; gap: .35em; flex: none; max-width: 52%; }
+  .tag { font-size: .68em; font-weight: 700; padding: .18em .45em; border-radius: .35em; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag.crit { background: var(--crit); color: #fff; } .tag.baixo { background: var(--baixo); color: #201600; }
+  .tag.erro { background: var(--erro); color: #2a1100; } .tag.novo { background: #1f2937; color: var(--mut); }
+  .alerta { color: var(--baixo); font-size: 1.05em; line-height: 1; }
+  .alerta.forte { color: var(--erro); }
+
+  .toners { display: grid; gap: .14em; margin-top: .1em; }
+  .t { display: grid; grid-template-columns: 4.3em 1fr 2.6em 2.2em; align-items: center; gap: .45em; font-size: .84em; }
+  .t .pv { font-size: .8em; color: var(--dim); text-align: right; white-space: nowrap; }
+  .t .pv.logo { color: var(--baixo); font-weight: 600; }
+  .t .rot { color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barra { height: .5em; background: #222b37; border-radius: 99px; overflow: hidden; }
+  .barra i { display: block; height: 100%; border-radius: 99px; }
+  .t .pct { text-align: right; font-weight: 600; }
+  .t.crit .pct { color: var(--crit); } .t.baixo .pct { color: var(--baixo); }
+  .t.crit .barra { box-shadow: 0 0 0 1px var(--crit); }
+  .linhaMini { display: flex; gap: .7em; flex-wrap: nowrap; font-size: .74em; color: var(--mut); padding-top: .3em; border-top: 1px dashed var(--line); white-space: nowrap; overflow: hidden; }
+  .linhaMini b { color: var(--txt); font-weight: 600; }
+  .linhaMini .aviso b { color: var(--baixo); }
+  .conts { margin-top: auto; display: flex; gap: .45em; flex-wrap: nowrap; font-size: .64em; color: var(--mut); padding-top: .3em; border-top: 1px dashed var(--line); white-space: nowrap; overflow: hidden; }
+  .conts b { color: var(--txt); font-weight: 600; }
+  .conts .tot { margin-left: auto; }
+  .conts.apertado { font-size: .58em; gap: .35em; }
+
+  /* janela de detalhes */
+  .fundo { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 10; padding: 1em; }
+  .fundo.on { display: flex; }
+  .janela { background: #0f141c; border: 1px solid var(--line); border-radius: .8em; width: min(36em, 100%); max-height: 90vh; overflow-y: auto; padding: 1.2em 1.3em; display: grid; gap: 1em; font-size: 15px; }
+  .janela .cab { display: flex; justify-content: space-between; gap: 1em; align-items: flex-start; }
+  .janela h3 { font-size: 1.2em; }
+  .janela h4 { font-size: .75em; text-transform: uppercase; letter-spacing: .1em; color: var(--mut); margin-bottom: .45em; }
+  .fechar { background: #1f2937; border: 1px solid var(--line); color: var(--txt); border-radius: .4em; padding: .3em .7em; font-size: 1em; cursor: pointer; }
+  .lista { display: grid; gap: .35em; }
+  .lista .t { grid-template-columns: 13em 1fr 5.6em 3em; font-size: .9em; }
+  .vfic { display: inline-block; margin-top: .2em; }
+  .msgs { display: grid; gap: .4em; }
+  .msgs div { background: #2b1a10; border: 1px solid #4a2a14; color: #ffc59e; border-radius: .4em; padding: .45em .6em; font-size: .88em; }
+  .msgs.neutro div { background: #141b25; border-color: var(--line); color: var(--mut); }
+  .info { display: grid; grid-template-columns: auto 1fr; gap: .25em 1em; font-size: .88em; }
+  .info span:nth-child(odd) { color: var(--mut); }
+
+  .vazio { color: var(--mut); padding: 3em 0; text-align: center; font-size: 1.1em; }
+  .chave { max-width: 26em; margin: 18vh auto; display: grid; gap: .8em; text-align: center; }
+  .chave input { padding: .8em; border-radius: .5em; border: 1px solid var(--line); background: var(--card); color: var(--txt); font-size: 1em; }
+  .chave button { padding: .8em; border-radius: .5em; border: 0; background: #2563eb; color: #fff; font-weight: 700; font-size: 1em; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="fundo" id="fundo"><div class="janela" id="janela"></div></div>
+<script src="/pt.js"></script>
+<script>
+const COR = { preto: 'var(--k)', ciano: 'var(--c)', magenta: 'var(--m)', amarelo: 'var(--y)' };
+const ROTULO = { preto: 'Preto', ciano: 'Ciano', magenta: 'Magenta', amarelo: 'Amarelo' };
+const $app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => (n === null || n === undefined) ? '—' : Number(n).toLocaleString('pt-BR');
+// Erros do status da impressora que não são com a gente (papel, bandeja) ou que são genéricos
+const ERRO_IGNORA = ['Pouco toner', 'Sem toner', 'Pouco papel', 'Sem papel', 'Bandeja vazia', 'Bandeja ausente', 'Bandeja de saída ausente', 'Saída quase cheia', 'Saída cheia'];
+
+function lerChave() {
+  const u = new URL(location.href), k = u.searchParams.get('k');
+  if (k) { try { localStorage.setItem('chave', k); } catch {} u.searchParams.delete('k'); history.replaceState(null, '', u); return k; }
+  try { return localStorage.getItem('chave'); } catch { return null; }
+}
+let chave = lerChave();
+// Dentro do admin (aba Painel) usa o login do admin em vez da chave da TV
+const EMBED = new URLSearchParams(location.search).has('embed');
+let sessao = null; try { sessao = localStorage.getItem('sessao'); } catch {}
+const usaSessao = EMBED && !!sessao;
+if (EMBED) document.documentElement.classList.add('embed');
+// Demonstração com dados inventados (?demo ou endereço com "demo"): não precisa de chave nem de banco
+const DEMO = new URLSearchParams(location.search).has('demo') || /demo/i.test(location.hostname);
+const carregarDemo = () => window.estadoDemo ? Promise.resolve() : new Promise(ok => { const s = document.createElement('script'); s.src = '/demo.js'; s.onload = ok; document.head.appendChild(s); });
+let ultimo = null, erroRede = false, aberta = null, buscadoEm = null;
+
+function telaChave(msg) {
+  $app.innerHTML = `<form class="chave"><h1>🖨️ Impressoras</h1><p style="color:var(--mut)">${esc(msg || 'Digite a chave do painel')}</p>
+    <input name="k" placeholder="chave" autofocus><button>Entrar</button></form>`;
+  $app.querySelector('form').onsubmit = e => { e.preventDefault(); chave = e.target.k.value.trim(); try { localStorage.setItem('chave', chave); } catch {} carregar(); };
+}
+
+const toners = d => (d?.suprimentos || []).filter(s => s.tipo === 'toner');
+const pecas = d => (d?.suprimentos || []).filter(s => s.tipo !== 'toner');
+const ehCilindro = s => s.tipo === 'cilindro' || /drum|cilindro|imaging|imagem|\biu\b|\bopc\b/i.test(s.nome || '');
+const ehResiduo = s => s.tipo === 'residuo' || /waste|res[ií]duo/i.test(s.nome || '');
+const cilindros = d => pecas(d).filter(ehCilindro);
+const cheio = s => s.pct === null ? null : Math.round(100 - s.pct); // recipiente de resíduo: impressora informa o espaço livre
+function minToner(d) { const t = toners(d).filter(s => s.pct !== null); return t.length ? Math.min(...t.map(s => s.pct)) : null; }
+const avisosReais = d => (d?.avisos || []).filter(a => !PT.informativo(a));
+function errosReais(d) {
+  const e = (d?.erros || []).filter(x => !ERRO_IGNORA.includes(x));
+  // "Precisa de serviço" é genérico: só conta se tiver algum alerta de verdade junto
+  return avisosReais(d).length ? e : e.filter(x => x !== 'Precisa de serviço');
+}
+// Peças que pedem atenção: resíduo quase cheio e peças (menos cilindro) acabando. Cilindro zerado continua imprimindo.
+const pecasBaixas = (d, lim) => pecas(d).filter(s => s.pct !== null && !ehCilindro(s) && (ehResiduo(s) ? cheio(s) >= 90 : s.pct <= lim.baixo));
+const temDetalhe = (d, lim) => errosReais(d).length + avisosReais(d).length + pecasBaixas(d, lim).length > 0;
+
+function classificar(p, lim) {
+  if (!p.dados && p.online === null) return { nivel: 'novo', peso: 5, tag: 'Aguardando' };
+  if (!p.online) return { nivel: 'off', peso: 0, tag: 'Offline' };
+  const d = p.dados, min = minToner(d), eg = errosReais(d), pb = pecasBaixas(d, lim);
+  // trabalho preso na fila esperando recurso: a impressora para de imprimir
+  if ((d?.avisos || []).some(PT.filaTravada)) return { nivel: 'crit', peso: 1, tag: 'Fila travada' };
+  if (min !== null && min <= lim.critico) return { nivel: 'crit', peso: 1, tag: 'Crítico' };
+  if (eg.length) return { nivel: 'erro', peso: 2, tag: eg[0] };
+  if (min !== null && min <= lim.baixo) return { nivel: 'baixo', peso: 3, tag: 'Toner baixo' };
+  if (pb.length) return { nivel: 'baixo', peso: 4, tag: ehResiduo(pb[0]) ? 'Resíduo cheio' : PT.nome(pb[0].nome) };
+  return { nivel: 'ok', peso: 9, tag: '' };
+}
+
+const nivelPct = (pct, lim) => pct === null ? '' : pct <= lim.critico ? 'crit' : pct <= lim.baixo ? 'baixo' : '';
+const nomeDe = p => p.apelido || p.dados?.nome || p.ip;
+// Modelo curto: "Xerox VersaLink C7025 Color Multifunction Printer" -> "VersaLink C7025"
+const modeloDe = p => String(p.dados?.modelo || '').replace(/^xerox\s+/i, '').replace(/\s*;.*$/, '').replace(/\s+(colou?r|multifunction|printer|mfp|series|pcl\d?|ps)\b.*$/i, '').trim();
+const subDe = p => [p.setor || p.dados?.local, p.ip].filter(Boolean).join(' · ');
+
+// Horário de monitoramento (Brasília). Fora dele a TV não consulta o banco.
+const NOMES_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+function agoraBrasilia() {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});
+  return { dia: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), min: Number(p.hour) * 60 + Number(p.minute) };
+}
+function situacaoJanela(j) {
+  if (!j) return { dentro: true, desde: 1e9 };
+  const a = agoraBrasilia();
+  const dentro = j.dias.includes(a.dia) && a.min >= j.ini * 60 && a.min < j.fim * 60;
+  return { dentro, desde: a.min - j.ini * 60 };
+}
+function textoJanela(j) {
+  const d = j.dias.length === 5 && [1, 2, 3, 4, 5].every(x => j.dias.includes(x)) ? 'seg a sex' : j.dias.length === 7 ? 'todos os dias' : j.dias.map(x => NOMES_DIAS[x]).join(', ');
+  return `${d}, ${j.ini}h às ${j.fim}h`;
+}
+
+function tempo(iso, agora) {
+  if (!iso) return 'nunca';
+  const s = Math.max(0, (new Date(agora) - new Date(iso)) / 1000);
+  if (s < 90) return 'agora';
+  if (s < 3600) return `há ${Math.round(s / 60)} min`;
+  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
+  return `há ${Math.round(s / 86400)} d`;
+}
+
+// Uma linha de suprimento (toner no card; tudo na janela de detalhes)
+function linha(s, lim, toner, pv) {
+  const res = ehResiduo(s), cil = ehCilindro(s);
+  const rot = toner ? (ROTULO[s.cor] || PT.nome(s.nome)) : PT.nome(s.nome);
+  let val, w, n, cor;
+  if (res) {
+    const c = cheio(s);
+    val = c === null ? (s.estado === 'ok' ? 'ok' : '—') : c + '% cheio'; w = c ?? 0;
+    n = c !== null && c >= 90 ? 'baixo' : ''; cor = n ? 'var(--baixo)' : '#6b7a90';
+  } else {
+    val = s.pct === null ? (s.estado === 'ok' ? 'ok' : '—') : Math.round(s.pct) + '%'; w = s.pct ?? (s.estado === 'ok' ? 100 : 0);
+    n = toner ? nivelPct(s.pct, lim) : (cil ? '' : nivelPct(s.pct, lim) === 'crit' ? 'baixo' : nivelPct(s.pct, lim));
+    cor = toner ? (COR[s.cor] || '#9aa3af') : (n === 'baixo' ? 'var(--baixo)' : '#6b7a90');
+  }
+  return `<div class="t ${n}" title="${esc(s.nome)}"><span class="rot">${esc(rot)}</span>
+    <div class="barra"><i style="width:${w}%;background:${cor};${s.pct === null ? 'opacity:.25' : ''}"></i></div>
+    <span class="pct num">${val}</span><span class="pv num ${pv && pv.dias <= 7 ? 'logo' : ''}" title="${pv ? `previsão: acaba em ~${pv.dias} dias` : ''}">${pv && pv.dias <= 60 ? '~' + pv.dias + 'd' : ''}</span></div>`;
+}
+function rotuloCil(s) {
+  const n = (s.nome || '').toLowerCase(), r = (s.nome || '').match(/\((R\d)\)/i);
+  if (r) return r[1].toUpperCase();
+  if (s.cor) return ROTULO[s.cor];
+  if (/black|preto/.test(n)) return 'Preto';
+  if (/colou?r/.test(n)) return 'Cor';
+  return '';
+}
+// Cilindros e resíduo numa linha só
+function linhaMini(d, lim) {
+  const partes = [];
+  const cs = cilindros(d).filter(s => s.pct !== null);
+  if (cs.length) partes.push(`<span title="${esc(cs.map(s => PT.nome(s.nome) + ': ' + Math.round(s.pct) + '%').join(' · '))}">Cilindro ${cs.map(s => `<b class="num">${Math.round(s.pct)}%</b>`).join(' ')}</span>`);
+  // resíduo só aparece no card quando está enchendo (sempre aparece nos detalhes)
+  const r = pecas(d).find(s => ehResiduo(s) && s.pct !== null);
+  if (r && cheio(r) >= 80) partes.push(`<span class="aviso">Resíduo <b class="num">${cheio(r)}%</b></span>`);
+  return partes.length ? `<div class="linhaMini">${partes.join('<span style="color:var(--line)">|</span>')}</div>` : '';
+}
+function blocoCont(d) {
+  const k = d.contadores || {};
+  const a3 = (k.a3_pb || 0) + (k.a3_cor || 0);
+  const it = [['P&B', k.a4_pb, true], ['Cor', k.a4_cor, false], ['A3', a3, false]]   // cor e A3 só se a impressora faz
+    .filter(([, v, sempre]) => v != null && (sempre || v > 0))   // A3 só aparece se a impressora faz A3
+    .map(([r, v]) => `<span>${r} <b>${fmt(v)}</b></span>`).join('');
+  const tot = k.total != null ? `<span class="tot">Total <b>${fmt(k.total)}</b></span>` : '';
+  const apertado = (k.a4_cor || 0) > 0 && a3 > 0;   // 4 números: letra um pouco menor para caber
+  return it || tot ? `<div class="conts num${apertado ? ' apertado' : ''}">${it}${tot}</div>` : '';
+}
+
+function card(p, c, lim) {
+  const d = p.dados || {};
+  const alerta = p.online && temDetalhe(d, lim);
+  const forte = errosReais(d).length > 0;
+  return `<div class="card ${c.nivel}" data-id="${p.id}">
+    <div class="topo"><div class="nome">${esc(nomeDe(p))}</div>
+      <div class="direitaCard">${alerta ? `<span class="alerta ${forte ? 'forte' : ''}" title="Ver detalhes">⚠</span>` : ''}${c.tag ? `<span class="tag ${c.nivel}" title="${esc(c.tag)}">${esc(c.tag)}</span>` : ''}</div></div>
+    <div style="margin-top:-.25em">${modeloDe(p) ? `<div class="mod" title="${esc(p.dados?.modelo)}">🖨 ${esc(modeloDe(p))}</div>` : ''}<div class="sub">${esc(subDe(p))}</div></div>
+    <div class="toners">${toners(d).map(s => linha(s, lim, true, p.previsao?.[s.nome])).join('')}</div>${linhaMini(d, lim)}${blocoCont(d)}
+  </div>`;
+}
+
+function detalhes(p) {
+  const e = ultimo, lim = e.limites, d = p.dados || {}, k = d.contadores || {};
+  const reais = [...errosReais(d), ...avisosReais(d).map(PT.aviso)];
+  const info = [...(d.erros || []).filter(x => !errosReais(d).includes(x) && !['Pouco toner', 'Sem toner'].includes(x)), ...(d.avisos || []).filter(PT.informativo).map(PT.aviso)];
+  const cont = [['Total', k.total], ['A4 P&B', k.a4_pb], ['A4 cor', k.a4_cor], ['A3 P&B', k.a3_pb], ['A3 cor', k.a3_cor], ['Scans', k.scans]].filter(x => x[1] != null);
+  document.getElementById('janela').innerHTML = `
+    <div class="cab"><div><h3>${esc(nomeDe(p))}</h3><div class="sub">${esc(subDe(p))}</div>${DEMO ? '' : `<a class="vfic" href="/ficha?id=${p.id}" target="_blank" style="color:#7aa7ff;font-size:.9em">Ficha completa: histórico, trocas e rendimento →</a>`}</div><button class="fechar" onclick="fechar()">✕</button></div>
+    ${!p.online ? `<div class="msgs"><div>Sem comunicação com a impressora. ${p.visto_online_em ? 'Última resposta ' + esc(tempo(p.visto_online_em, e.agora)) + '.' : 'Nunca respondeu: confira o IP e o SNMP.'}</div></div>` : ''}
+    ${reais.length ? `<div><h4>Alertas</h4><div class="msgs">${reais.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
+    ${info.length ? `<div><h4>Informativos (não precisa fazer nada agora)</h4><div class="msgs neutro">${info.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
+    ${toners(d).length ? `<div><h4>Toner</h4><div class="lista">${toners(d).map(s => linha(s, lim, true, p.previsao?.[s.nome])).join('')}</div></div>` : ''}
+    ${pecas(d).length ? `<div><h4>Peças e consumíveis</h4><div class="lista">${pecas(d).map(s => linha(s, lim, false, p.previsao?.[s.nome])).join('')}</div></div>` : ''}
+    ${cont.length ? `<div><h4>Contadores</h4><div class="info num">${cont.map(x => `<span>${x[0]}</span><span>${fmt(x[1])}</span>`).join('')}</div></div>` : ''}
+    <div><h4>Equipamento</h4><div class="info">
+      <span>Patrimônio</span><span>${esc(p.patrimonio || '—')}</span>
+      <span>Modelo</span><span>${esc(d.modelo || '—')}</span><span>Serial</span><span>${esc(d.serial || '—')}</span>
+      <span>Nome na rede</span><span>${esc(d.nome || '—')}</span><span>Local</span><span>${esc(d.local || '—')}</span>
+      <span>Situação</span><span>${p.online ? esc(d.status || 'online') : 'sem resposta'}</span><span>Leitura</span><span>${esc(tempo(p.atualizado_em, e.agora))}</span>
+    </div></div>`;
+  document.getElementById('fundo').classList.add('on');
+}
+function fechar() { aberta = null; document.getElementById('fundo').classList.remove('on'); }
+document.getElementById('fundo').addEventListener('click', ev => { if (ev.target.id === 'fundo') fechar(); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape') fechar(); });
+$app.addEventListener('click', ev => {
+  const c = ev.target.closest('[data-id]'); if (!c || !ultimo) return;
+  const p = ultimo.impressoras.find(x => x.id === Number(c.dataset.id));
+  if (p) { aberta = p.id; detalhes(p); }
+});
+
+function render() {
+  const e = ultimo; if (!e) return;
+  const lim = e.limites, agora = e.agora;
+  const lista = e.impressoras.map(p => ({ p, c: classificar(p, lim) }));
+  lista.sort((a, b) => a.c.peso - b.c.peso || (minToner(a.p.dados) ?? 101) - (minToner(b.p.dados) ?? 101) || nomeDe(a.p).localeCompare(nomeDe(b.p)));
+  const conta = n => lista.filter(x => x.c.nivel === n).length;
+  const offline = lista.filter(x => x.c.nivel === 'off');
+  const atencao = lista.filter(x => x.c.nivel !== 'ok' && x.c.nivel !== 'off');
+  const ok = lista.filter(x => x.c.nivel === 'ok');
+  const vistoSeg = e.agente?.visto_em ? (new Date(agora) - new Date(e.agente.visto_em)) / 1000 : Infinity;
+  const jan = situacaoJanela(e.janela);
+  // só reclama do agente dentro do horário e depois de dar tempo do primeiro ciclo
+  const agenteRuim = jan.dentro && jan.desde * 60 > e.intervalo_seg * 3 && vistoSeg > e.intervalo_seg * 3;
+  const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  $app.innerHTML = `
+    <header>
+      <h1>🖨️ Impressoras${DEMO ? ' <span style="font-size:.5em;vertical-align:middle;background:#1f2937;color:var(--mut);padding:.2em .6em;border-radius:99px">DEMONSTRAÇÃO · dados fictícios</span>' : ''}</h1>
+      <div class="resumo">
+        <div class="pill"><b class="num">${lista.length}</b>total</div>
+        <div class="pill ok"><b class="num">${conta('ok')}</b>ok</div>
+        <div class="pill baixo"><b class="num">${conta('baixo')}</b>baixo</div>
+        <div class="pill crit"><b class="num">${conta('crit')}</b>crítico</div>
+        <div class="pill erro"><b class="num">${conta('erro')}</b>com erro</div>
+        <div class="pill off"><b class="num">${conta('off')}</b>offline</div>
+      </div>
+      <div class="direita">
+        <div class="agente"><span class="dot ${agenteRuim || erroRede ? 'ruim' : ''}"></span>${erroRede ? 'sem conexão com o painel' : 'agente ' + tempo(e.agente?.visto_em, agora)}</div>
+        <div class="atualizado num" style="font-size:.8em;color:var(--dim)">${buscadoEm ? 'atualizado ' + buscadoEm.toLocaleTimeString('pt-BR') : ''}</div>
+        <div class="relogio num">${hora}</div>
+      </div>
+    </header>
+    ${!jan.dentro && e.janela ? `<div class="pausa">⏸ Monitor pausado fora do horário (${esc(textoJanela(e.janela))}). Os números são da última leitura.</div>` : ''}
+    <div class="faixa ${agenteRuim ? 'on' : ''}">⚠️ O agente do servidor não manda dados ${e.agente ? tempo(e.agente.visto_em, agora) : '(nunca conectou)'}. Os números abaixo podem estar desatualizados.</div>
+    ${offline.length ? `<div class="semCom"><b>⚠ Sem comunicação · ${offline.length}</b>${offline.map(x => `<span class="chip" data-id="${x.p.id}" title="${x.p.visto_online_em ? 'Última resposta ' + esc(tempo(x.p.visto_online_em, agora)) : 'Nunca respondeu'}">${esc(nomeDe(x.p))} <span>${esc([modeloDe(x.p), subDe(x.p)].filter(Boolean).join(' · '))}</span></span>`).join('')}</div>` : ''}
+    ${!lista.length ? `<div class="vazio">Nenhuma impressora cadastrada. Cadastre em <b>/admin</b>.</div>` : ''}
+    ${atencao.length ? `<h2>Precisa de atenção · ${atencao.length}</h2><div class="grade">${atencao.map(x => card(x.p, x.c, lim)).join('')}</div>` : ''}
+    ${ok.length ? `<h2>Em ordem · ${ok.length}</h2><div class="grade">${ok.map(x => card(x.p, x.c, lim)).join('')}</div>` : ''}
+  `;
+  if (aberta) { const p = e.impressoras.find(x => x.id === aberta); if (p) detalhes(p); else fechar(); }
+}
+
+async function carregar() {
+  if (DEMO) { await carregarDemo(); ultimo = window.estadoDemo(); buscadoEm = new Date(); return render(); }
+  if (!chave && !usaSessao) return telaChave();
+  if (ultimo && !situacaoJanela(ultimo.janela).dentro) return render();
+  try {
+    const r = await fetch('/api/state', { headers: usaSessao ? { 'x-sessao': sessao } : { 'x-chave': chave }, cache: 'no-store' });
+    if (r.status === 401 && usaSessao) { (window.top || window).location.href = '/admin'; return; }
+    if (r.status === 401) { try { localStorage.removeItem('chave'); } catch {} chave = null; return telaChave('Chave inválida. Digite de novo.'); }
+    if (!r.ok) throw new Error(r.status);
+    ultimo = await r.json(); erroRede = false; buscadoEm = new Date();
+  } catch { erroRede = true; }
+  render();
+}
+
+// Rolagem automática só na TV (tela grande); para se alguém mexer na página
+let dir = 1, pausa = 0, mexeu = false;
+['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => addEventListener(ev, () => mexeu = true, { passive: true }));
+setInterval(() => {
+  if (mexeu || EMBED || innerWidth < 1200) return;
+  const max = document.documentElement.scrollHeight - innerHeight;
+  if (max <= 4) return;
+  if (pausa > 0) { pausa--; return; }
+  window.scrollBy(0, dir);
+  if (scrollY >= max - 1) { pausa = 120; dir = -6; }
+  else if (scrollY <= 0 && dir < 0) { pausa = 160; dir = 1; }
+}, 40);
+
+carregar();
+setInterval(carregar, 20000);
+setInterval(render, 20000);
+// Recarrega a página inteira a cada 10 min (pega versão nova do painel e evita a TV travar)
+setInterval(() => { if (!aberta && (!ultimo || situacaoJanela(ultimo.janela).dentro)) location.reload(); }, 10 * 60 * 1000);
+</script>
+</body>
+</html>

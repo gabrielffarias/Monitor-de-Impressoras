@@ -1,0 +1,18 @@
+{
+  "name": "monitor-impressoras",
+  "private": true,
+  "description": "Monitor leve de impressoras por SNMP: agente no servidor de impressão, API na Vercel, painel para TV, admin, estoque e alertas no Telegram",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "demo": "node dev-server.js  # abra http://localhost:3000/?demo"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "pdfjs-dist": "^4.10.38"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

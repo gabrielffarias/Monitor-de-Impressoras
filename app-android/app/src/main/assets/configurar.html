@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Impressoras</title>
+<style>
+  :root { --bg:#0a0d12; --card:#121821; --line:#1f2733; --txt:#e8edf3; --mut:#8a96a8; --azul:#2563eb; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--txt); font: 16px/1.45 system-ui, -apple-system, Roboto, sans-serif; min-height: 100vh;
+         display: flex; align-items: center; justify-content: center; padding: 24px; }
+  form { width: 100%; max-width: 380px; display: grid; gap: 14px; }
+  .logo { font-size: 44px; text-align: center; }
+  h1 { font-size: 22px; text-align: center; }
+  p { color: var(--mut); font-size: 14px; text-align: center; }
+  label { display: grid; gap: 6px; font-size: 13px; color: var(--mut); }
+  input { background: var(--card); border: 1px solid var(--line); color: var(--txt); border-radius: 10px; padding: 13px 14px; font: inherit; }
+  input:focus { outline: none; border-color: var(--azul); }
+  button { background: var(--azul); color: #fff; border: 0; border-radius: 10px; padding: 14px; font: inherit; font-weight: 700; }
+  button:disabled { opacity: .6; }
+  #erro { color: #ffb4b6; font-size: 14px; text-align: center; min-height: 1.2em; }
+  .dica { font-size: 12px; }
+</style>
+</head>
+<body>
+<form id="f" autocomplete="on">
+  <div class="logo">🖨️</div>
+  <h1>Monitor de impressoras</h1>
+  <p>Entre com o endereço do seu painel e o seu usuário do admin.</p>
+  <label>Site do painel<input name="dominio" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="impressoras.suaempresa.com.br" required></label>
+  <label>Usuário<input name="usuario" autocapitalize="off" autocomplete="username" required></label>
+  <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+  <button id="btn">Entrar</button>
+  <div id="erro"></div>
+  <p class="dica">O app guarda só o endereço e o login (como no navegador). Para trocar de servidor, use "Trocar servidor" no admin.</p>
+</form>
+<script>
+  const f = document.getElementById('f'), btn = document.getElementById('btn'), erro = document.getElementById('erro');
+  try { f.dominio.value = window.App ? App.dominioSalvo() : ''; } catch (e) {}
+  if (f.dominio.value) f.usuario.focus();
+  function mostrarErro(m) { erro.textContent = m; btn.disabled = false; btn.textContent = 'Entrar'; }
+  f.onsubmit = e => {
+    e.preventDefault();
+    erro.textContent = ''; btn.disabled = true; btn.textContent = 'Entrando…';
+    if (!window.App) return mostrarErro('Abra pelo app do Android.');
+    App.entrar(f.dominio.value, f.usuario.value, f.senha.value);
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impressoras · Admin</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+<style>
+  :root { --bg:#0a0d12; --card:#121821; --line:#1f2733; --txt:#e8edf3; --mut:#8a96a8; --azul:#2563eb; --ok:#2fbf71; --crit:#ff4d4f; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 22px; } .mut { color: var(--mut); font-size: 13px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; overflow-x: auto; }
+  .aba { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--mut); padding: 10px 14px; }
+  body.largo { max-width: none; }
+  @media (max-width: 600px) { body { padding: 12px; } }
+  .embutida { width: 100%; height: calc(100vh - 150px); min-height: 480px; border: 0; border-radius: 8px; background: var(--bg); display: block; }
+  .aba { white-space: nowrap; }
+  .aba.on { color: var(--txt); border-bottom-color: var(--azul); }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .box h2 { font-size: 15px; margin-bottom: 10px; }
+  form.linha { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; }
+  form.linha.u { grid-template-columns: 1fr 1fr auto; }
+  form.linha.imp { grid-template-columns: 1.6fr 1fr 1fr 1fr auto; }
+  @media (max-width: 760px) { form.linha, form.linha.u, form.linha.imp { grid-template-columns: 1fr; } }
+  select { background: #0b1017; border: 1px solid var(--line); color: var(--txt); border-radius: 7px; padding: 8px 10px; font: inherit; }
+  .dias { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dias label { display: flex; align-items: center; gap: 5px; background: #0b1017; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; color: var(--txt); font-size: 13px; cursor: pointer; }
+  .dias input { width: auto; }
+  .campos { display: flex; gap: 14px; flex-wrap: wrap; align-items: end; }
+  .barraUso { height: 8px; background: #222b37; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .barraUso i { display: block; height: 100%; }
+  .obs { font-size: 12px; color: var(--mut); margin-top: 2px; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--mut); }
+  input, textarea { background: #0b1017; border: 1px solid var(--line); color: var(--txt); border-radius: 7px; padding: 9px 10px; font: inherit; width: 100%; }
+  textarea { resize: vertical; min-height: 40px; }
+  button { background: #1f2937; color: var(--txt); border: 1px solid var(--line); border-radius: 7px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.pri { background: var(--azul); border-color: var(--azul); }
+  button.perigo { color: #ffb4b6; border-color: #5a1d20; }
+  button.peq { padding: 5px 9px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  td input { padding: 6px 8px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4b5563; margin-right: 6px; }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--crit); }
+  .inativa { opacity: .45; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; display: none; }
+  .msg.on { display: block; } .msg.ok { background: #0f2a1b; color: #8ff0b8; } .msg.erro { background: #3a1214; color: #ffb4b6; }
+  .tabela { overflow-x: auto; }
+  .login { max-width: 340px; margin: 16vh auto; display: grid; gap: 10px; text-align: center; }
+  .chaveAtual { font: 600 20px ui-monospace, Menlo, Consolas, monospace; background: #0b1017; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; word-break: break-all; }
+  .grid2 { display: grid; gap: 10px; }
+  .eu { font-size: 11px; color: var(--mut); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; margin-left: 6px; }
+  a { color: #7aa7ff; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/xlsx.js"></script>
+<script>
+const $app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let token = null; try { token = localStorage.getItem('sessao'); } catch {}
+// O app Android faz o login e abre /admin#sessao=TOKEN: guarda e limpa o endereço (o # não vai para o servidor)
+{ const m = location.hash.match(/sessao=([\w-]+)/); if (m) { token = m[1]; try { localStorage.setItem('sessao', token); } catch {} history.replaceState(null, '', location.pathname + location.search); } }
+let modelosLista = [], edificios = [];
+let eu = null, aba = (() => { try { return localStorage.getItem('abaAdmin') || 'impressoras'; } catch { return 'impressoras'; } })(), lista = [], usuarios = [], editando = null, trocando = null, filtro = '', chaveTV = null, mon = null, horasMes = 0;
+
+async function api(metodo, url, corpo) {
+  const r = await fetch(url, { method: metodo, headers: { 'x-sessao': token || '', 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && !url.endsWith('/login')) { telaLogin('Sua sessão expirou. Entre de novo.'); throw new Error('sessao'); }
+  if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+  return j;
+}
+function aviso(texto, tipo = 'ok') {
+  const m = document.getElementById('msg'); if (!m) return;
+  m.className = `msg on ${tipo}`; m.textContent = texto;
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => m.className = 'msg', 6000);
+}
+const guardar = t => { token = t; try { t ? localStorage.setItem('sessao', t) : localStorage.removeItem('sessao'); } catch {} };
+
+function telaLogin(msg) {
+  guardar(null); eu = null;
+  $app.innerHTML = `<form class="login"><h1>⚙️ Admin</h1><p class="mut">${esc(msg || 'Monitor de impressoras')}</p>
+    <input name="u" placeholder="usuário" autocomplete="username" autofocus>
+    <input type="password" name="s" placeholder="senha" autocomplete="current-password">
+    <button class="pri">Entrar</button><p id="erroLogin" style="color:#ffb4b6;font-size:13px"></p></form>`;
+  $app.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await api('POST', '/api/admin/login', { usuario: e.target.u.value, senha: e.target.s.value });
+      guardar(r.token); iniciar();
+    } catch (err) { document.getElementById('erroLogin').textContent = err.message; }
+  };
+}
+
+function tela() {
+  $app.innerHTML = `
+    <header><h1>⚙️ Monitor de impressoras</h1>
+      <div class="acoes"><span class="mut">${esc(eu.nome)}</span><a href="/" target="_blank"><button>Abrir painel</button></a>${window.App ? '<button id="trocarSrv">Trocar servidor</button>' : ''}<button id="sair">Sair</button></div></header>
+    <div class="abas">
+      ${[['tv', '🖥 Painel'], ['impressoras', 'Impressoras'], ['estoque', '📦 Estoque'], ['relatorio', '📊 Relatórios'], ['usuarios', 'Usuários'], ['painel', 'Configurações']]
+        .map(([k, t]) => `<button class="aba ${aba === k ? 'on' : ''}" data-aba="${k}">${t}</button>`).join('')}
+    </div>
+    <div id="msg" class="msg"></div>
+    <div id="conteudo"></div>`;
+  const ts = document.getElementById('trocarSrv'); if (ts) ts.onclick = () => window.App.trocarServidor();
+  document.getElementById('sair').onclick = async () => { try { await api('DELETE', '/api/admin/login'); } catch {} telaLogin('Você saiu.'); };
+  $app.querySelectorAll('button.aba').forEach(b => b.onclick = () => { aba = b.dataset.aba; try { localStorage.setItem('abaAdmin', aba); } catch {} editando = trocando = null; tela(); carregarAba(); });
+  desenhar();
+}
+
+const EMBUTIDAS = { tv: '/?embed=1', estoque: '/estoque?embed=1', relatorio: '/relatorio?embed=1' };
+function desenhar() {
+  const c = document.getElementById('conteudo'); if (!c) return;
+  document.body.classList.toggle('largo', aba === 'tv');
+  if (aba === 'impressoras') c.innerHTML = abaImpressoras();
+  if (aba === 'usuarios') c.innerHTML = abaUsuarios();
+  if (aba === 'painel') c.innerHTML = abaPainel();
+  // Painel, Estoque e Relatórios abrem aqui dentro (mesmo login), sem trocar de aba do navegador
+  if (EMBUTIDAS[aba]) { if (c.querySelector('iframe')?.getAttribute('src') === EMBUTIDAS[aba]) return; c.innerHTML = `<iframe class="embutida" src="${EMBUTIDAS[aba]}" title="${aba}"></iframe>`; return; }
+  ligar();
+}
+
+// ---------- Impressoras ----------
+function quando(iso) { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'agora' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; }
+function abaImpressoras() {
+  const f = filtro.toLowerCase();
+  const vis = lista.filter(p => !f || [p.ip, p.apelido, p.setor, p.patrimonio, p.observacao, p.nome_snmp, p.serial, p.modelo].some(x => (x || '').toLowerCase().includes(f)));
+  const linhas = vis.map(p => editando === p.id ? `
+    <tr data-id="${p.id}"><td><input name="patrimonio" value="${esc(p.patrimonio)}" placeholder="patrimônio"></td><td><input name="ip" value="${esc(p.ip)}"></td>
+      <td><input name="apelido" value="${esc(p.apelido)}"></td><td>${selEdificio(p.setor)}</td>
+      <td colspan="2"><select name="modelo_id" style="width:100%;margin-bottom:6px"><option value="">Modelo: automático${p.modelo ? ' (' + esc(p.modelo) + ')' : ''}</option>${modelosLista.map(m => `<option value="${m.id}" ${p.modelo_id === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>
+        <input name="observacao" value="${esc(p.observacao)}" placeholder="observação"><div class="obs">Trocou a impressora? Mude o IP. A leitura antiga é apagada.</div></td>
+      <td style="white-space:nowrap"><button class="pri peq" data-a="salvar">Salvar</button> <button class="peq" data-a="cancelar">Cancelar</button></td></tr>` : `
+    <tr data-id="${p.id}" class="${p.ativo ? '' : 'inativa'}">
+      <td>${esc(p.patrimonio || '—')}</td>
+      <td style="white-space:nowrap"><span class="dot ${p.online === true ? 'on' : p.online === false ? 'off' : ''}"></span>${esc(p.ip)}</td>
+      <td>${esc(p.apelido || '')}${p.observacao ? `<div class="obs">${esc(p.observacao)}</div>` : ''}</td><td>${esc(p.setor || '')}</td>
+      <td><div>${esc(p.modelo_nome || p.nome_snmp || '—')}</div><div class="mut">${esc([p.modelo_nome ? p.nome_snmp : p.modelo, p.serial].filter(Boolean).join(' · '))}</div></td>
+      <td class="mut">${p.ativo ? quando(p.atualizado_em) : 'pausada'}</td>
+      <td style="white-space:nowrap"><a href="/ficha?id=${p.id}" target="_blank"><button class="peq">Ficha</button></a> <button class="peq" data-a="editar">Editar</button> <button class="peq" data-a="pausar">${p.ativo ? 'Pausar' : 'Ativar'}</button> <button class="peq perigo" data-a="remover">Remover</button></td>
+    </tr>`).join('') || `<tr><td colspan="7" class="mut" style="padding:18px">${lista.length ? 'Nada encontrado.' : 'Nenhuma impressora ainda. Adicione acima.'}</td></tr>`;
+  const ativas = lista.filter(p => p.ativo).length, pausadas = lista.length - ativas;
+  return `
+    <div class="box"><h2>Adicionar impressora</h2>
+      <form class="linha imp" id="fImp">
+        <label>IP (pode colar vários, separados por espaço ou linha)<textarea name="ip" rows="1" placeholder="192.168.0.21" required></textarea></label>
+        <label>Patrimônio<input name="patrimonio" placeholder="ex.: PAT-00123"></label>
+        <label>Apelido (opcional)<input name="apelido" placeholder="ex.: 8º andar - Jurídico"></label>
+        <label>Edifício${selEdificio('')}</label>
+        <button class="pri">Adicionar</button>
+      </form>
+      <p class="mut" style="margin-top:8px">Nome, local, modelo e serial vêm sozinhos da impressora. Patrimônio e apelido (ex.: "12º andar - Jurídico") valem quando você adiciona um IP por vez. Observação: use Editar. A lista de edifícios fica em Configurações.</p>
+    </div>
+    <div class="box"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <h2 style="margin:0">Cadastradas · ${ativas} ativas${pausadas ? ` · ${pausadas} pausadas` : ''}</h2>
+      <div class="acoes"><input id="busca" placeholder="buscar IP, patrimônio, serial..." style="max-width:260px" value="${esc(filtro)}"><button id="exportar">Exportar Excel</button></div></div>
+      <div class="tabela"><table><thead><tr><th>Patrimônio</th><th>IP</th><th>Apelido</th><th>Edifício</th><th>Da impressora</th><th>Lida</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+    </div>`;
+}
+
+// ---------- Usuários ----------
+function abaUsuarios() {
+  const linhas = usuarios.map(u => trocando === u.id ? `
+    <tr data-id="${u.id}"><td>${esc(u.nome)}</td>
+      <td colspan="2"><div style="display:flex;gap:8px"><input type="password" name="nova" placeholder="nova senha (mín. 6)" autocomplete="new-password">
+      <button class="pri peq" data-a="salvarSenha">Salvar</button><button class="peq" data-a="cancelarSenha">Cancelar</button></div></td></tr>` : `
+    <tr data-id="${u.id}"><td>${esc(u.nome)}${u.id === eu.id ? '<span class="eu">você</span>' : ''}</td>
+      <td class="mut">${new Date(u.criado_em).toLocaleDateString('pt-BR')}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="peq" data-a="trocarSenha">Trocar senha</button>
+      ${u.id === eu.id ? '' : '<button class="peq perigo" data-a="removerUsuario">Remover</button>'}</td></tr>`).join('');
+  return `
+    <div class="box"><h2>Adicionar pessoa</h2>
+      <form class="linha u" id="fUsu">
+        <label>Usuário<input name="nome" placeholder="ex.: maria" autocomplete="off" required></label>
+        <label>Senha (mín. 6 caracteres)<input type="password" name="senha" autocomplete="new-password" required></label>
+        <button class="pri">Adicionar</button>
+      </form>
+      <p class="mut" style="margin-top:8px">Quem tem usuário pode cadastrar impressoras, pessoas e trocar a chave da TV.</p>
+    </div>
+    <div class="box"><h2>Pessoas com acesso · ${usuarios.length}</h2>
+      <div class="tabela"><table><thead><tr><th>Usuário</th><th>Criado em</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+    </div>`;
+}
+
+// ---------- Configurações ----------
+// ---------- Edifícios ----------
+function selEdificio(atual) {
+  const nomes = edificios.map(e => e.nome);
+  if (atual && !nomes.includes(atual)) nomes.unshift(atual);
+  return `<select name="setor" data-edificio style="width:100%"><option value="">— edifício —</option>${nomes.map(n => `<option ${n === atual ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__novo__">+ Novo edifício…</option></select>`;
+}
+async function novoEdificio(sel) {
+  const nome = (prompt('Nome do edifício:') || '').trim();
+  if (!nome) { sel.value = ''; return; }
+  try { await api('POST', '/api/admin/printers', { acao: 'edificio', nome }); } catch (err) { if (!/já existe/.test(err.message)) { aviso(err.message, 'erro'); sel.value = ''; return; } }
+  if (!edificios.some(e => e.nome === nome)) edificios.push({ nome });
+  edificios.sort((a, b) => a.nome.localeCompare(b.nome));
+  const o = new Option(nome, nome, true, true); sel.add(o, sel.options[sel.options.length - 1]);
+}
+function blocoEdificios() {
+  return `<div class="box grid2"><h2>Edifícios</h2>
+    <p class="mut">Os edifícios que aparecem para escolher no cadastro das impressoras. Renomear leva as impressoras junto.</p>
+    <div class="tabela"><table><thead><tr><th>Edifício</th><th>Impressoras</th><th></th></tr></thead><tbody>
+    ${edificios.map(e => `<tr data-id="${e.id}"><td>${esc(e.nome)}</td><td class="mut">${lista.filter(p => p.setor === e.nome).length || ''}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="peq" data-a="renomearEdificio">Renomear</button> <button class="peq perigo" data-a="removerEdificio">Remover</button></td></tr>`).join('')
+      || '<tr><td colspan="3" class="mut">Nenhum edifício ainda.</td></tr>'}
+    </tbody></table></div>
+    <form id="fEdif" style="display:flex;gap:8px;flex-wrap:wrap"><input name="nome" placeholder="ex.: Bloco A" style="max-width:320px" autocomplete="off"><button class="pri">Adicionar edifício</button></form>
+  </div>`;
+}
+
+const NOMES_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+function blocoMonitoramento() {
+  if (!mon) return '';
+  const h = Array.from({ length: 25 }, (_, i) => i);
+  const pct = Math.min(100, Math.round(horasMes / 400 * 100));
+  const cor = pct > 90 ? 'var(--crit)' : pct > 70 ? '#f5b000' : 'var(--ok)';
+  return `<div class="box grid2"><h2>Leitura das impressoras</h2>
+    <p class="mut">Fora do horário o agente não lê e a TV não consulta, para o banco gratuito descansar. Mudanças valem no próximo ciclo do agente.</p>
+    <form id="fMon" class="grid2">
+      <div class="campos">
+        <label>Ler a cada<select name="intervalo">${[60, 120, 180, 300, 600].map(v => `<option value="${v}" ${mon.intervalo_seg === v ? 'selected' : ''}>${v / 60} min</option>`).join('')}</select></label>
+        <label>Das<select name="ini">${h.slice(0, 24).map(v => `<option value="${v}" ${mon.ini === v ? 'selected' : ''}>${v}h</option>`).join('')}</select></label>
+        <label>Até<select name="fim">${h.slice(1).map(v => `<option value="${v}" ${mon.fim === v ? 'selected' : ''}>${v}h</option>`).join('')}</select></label>
+      </div>
+      <div class="dias">${NOMES_DIAS.map((n, i) => `<label><input type="checkbox" name="dia" value="${i}" ${mon.dias.includes(i) ? 'checked' : ''}>${n}</label>`).join('')}</div>
+      <div><div class="mut">Uso estimado do banco: <b style="color:var(--txt)">${horasMes} h/mês</b> de ~400 h grátis</div><div class="barraUso"><i style="width:${pct}%;background:${cor}"></i></div>
+        ${pct > 90 ? '<div class="obs" style="color:#ffb4b6">Passando de ~400 h o banco gratuito para até o mês virar. Para 24 h, é preciso o plano pago do Neon (poucos dólares/mês).</div>' : ''}</div>
+      <div><button class="pri">Salvar horário</button></div>
+    </form></div>`;
+}
+function abaPainel() {
+  const link = chaveTV ? `${location.origin}/?k=${encodeURIComponent(chaveTV)}` : '';
+  return blocoEdificios() + blocoMonitoramento() + `
+    <div class="box grid2"><h2>Chave do painel da TV</h2>
+      <p class="mut">É o que a TV (ou quem só vai olhar) precisa para abrir o painel.</p>
+      <div class="chaveAtual">${esc(chaveTV || '—')}</div>
+      ${link ? `<p class="mut">Link direto (já entra com a chave): <a href="${esc(link)}" target="_blank">${esc(link)}</a></p>` : ''}
+    </div>
+    <div class="box grid2"><h2>Trocar a chave</h2>
+      <p class="mut">Ao trocar, as TVs e pessoas com a chave antiga vão precisar da nova. Abra o link novo na TV uma vez.</p>
+      <form id="fChave" style="display:flex;gap:8px;flex-wrap:wrap"><input name="chave" placeholder="nova chave (sem espaços)" style="max-width:280px" autocomplete="off">
+        <button class="pri">Salvar chave</button><button type="button" id="gerar">Gerar uma aleatória</button></form>
+    </div>`;
+}
+
+function ligar() {
+  const fImp = document.getElementById('fImp');
+  if (fImp) fImp.onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    try {
+      const r = await api('POST', '/api/admin/printers', { ip: f.ip.value, patrimonio: f.patrimonio.value, apelido: f.apelido.value, setor: f.setor.value === '__novo__' ? '' : f.setor.value });
+      aviso(`${r.criadas.length} adicionada(s)${r.repetidas.length ? ` · já existiam: ${r.repetidas.join(', ')}` : ''}.`);
+      await carregarAba();
+    } catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+  };
+  document.querySelectorAll('select[data-edificio]').forEach(s => s.onchange = () => { if (s.value === '__novo__') novoEdificio(s); });
+  const fEdif = document.getElementById('fEdif');
+  if (fEdif) fEdif.onsubmit = async e => {
+    e.preventDefault();
+    try { await api('POST', '/api/admin/printers', { acao: 'edificio', nome: e.target.nome.value }); aviso('Edifício adicionado.'); await carregarAba(); }
+    catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+  };
+  const busca = document.getElementById('busca');
+  if (busca) busca.oninput = e => { filtro = e.target.value; const pos = e.target.selectionStart; desenhar(); const b = document.getElementById('busca'); b.focus(); b.setSelectionRange(pos, pos); };
+  const exp = document.getElementById('exportar');
+  if (exp) exp.onclick = () => exportarExcel().catch(err => aviso('Não consegui gerar o Excel: ' + err.message, 'erro'));
+  const fMon = document.getElementById('fMon');
+  if (fMon) fMon.onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    const corpo = { monitoramento: { intervalo_seg: Number(f.intervalo.value), ini: Number(f.ini.value), fim: Number(f.fim.value), dias: [...f.querySelectorAll('[name=dia]:checked')].map(x => Number(x.value)) } };
+    try { const r = await api('PUT', '/api/admin/ajustes', corpo); mon = r.monitoramento; horasMes = r.horas_mes; desenhar(); aviso('Horário salvo. O agente pega no próximo ciclo.'); }
+    catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+  };
+  const fUsu = document.getElementById('fUsu');
+  if (fUsu) fUsu.onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    try { await api('POST', '/api/admin/usuarios', { nome: f.nome.value, senha: f.senha.value }); aviso(`Usuário ${f.nome.value} criado.`); await carregarAba(); }
+    catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+  };
+  const fChave = document.getElementById('fChave');
+  if (fChave) {
+    const salvar = async corpo => {
+      try { const r = await api('PUT', '/api/admin/ajustes', corpo); chaveTV = r.chave_tv; mon = r.monitoramento; horasMes = r.horas_mes; desenhar(); aviso('Chave do painel trocada.'); }
+      catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+    };
+    fChave.onsubmit = e => { e.preventDefault(); salvar({ chave: e.target.chave.value }); };
+    document.getElementById('gerar').onclick = () => salvar({ gerar: true });
+  }
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const tr = b.closest('tr'), id = Number(tr?.dataset.id);
+  const p = lista.find(x => x.id === id), u = usuarios.find(x => x.id === id);
+  try {
+    switch (b.dataset.a) {
+      case 'editar': editando = id; return desenhar();
+      case 'cancelar': editando = null; return desenhar();
+      case 'salvar': {
+        const v = n => tr.querySelector(`[name=${n}]`).value.trim();
+        await api('PATCH', `/api/admin/printers?id=${id}`, { ip: v('ip'), patrimonio: v('patrimonio'), apelido: v('apelido'), setor: v('setor') === '__novo__' ? '' : v('setor'), observacao: v('observacao'), modelo_id: v('modelo_id') || null });
+        editando = null; aviso('Salvo.'); return carregarAba();
+      }
+      case 'pausar': await api('PATCH', `/api/admin/printers?id=${id}`, { ativo: !p.ativo }); return carregarAba();
+      case 'remover':
+        if (!confirm(`Remover ${p.apelido || p.nome_snmp || p.ip} (${p.ip})? Ela sai do painel e o agente para de ler.`)) return;
+        await api('DELETE', `/api/admin/printers?id=${id}`); aviso('Removida.'); return carregarAba();
+      case 'renomearEdificio': {
+        const ed = edificios.find(x => x.id === id);
+        const nome = (prompt('Novo nome do edifício:', ed.nome) || '').trim();
+        if (!nome || nome === ed.nome) return;
+        await api('POST', '/api/admin/printers', { acao: 'edificio', id, nome }); aviso('Edifício renomeado.'); return carregarAba();
+      }
+      case 'removerEdificio': {
+        const ed = edificios.find(x => x.id === id);
+        if (!confirm(`Remover o edifício ${ed.nome} da lista?`)) return;
+        await api('POST', '/api/admin/printers', { acao: 'remover_edificio', id }); aviso('Edifício removido.'); return carregarAba();
+      }
+      case 'trocarSenha': trocando = id; desenhar(); document.querySelector('[name=nova]')?.focus(); return;
+      case 'cancelarSenha': trocando = null; return desenhar();
+      case 'salvarSenha':
+        await api('PATCH', `/api/admin/usuarios?id=${id}`, { senha: tr.querySelector('[name=nova]').value });
+        trocando = null; aviso(`Senha de ${u.nome} trocada.`); return desenhar();
+      case 'removerUsuario':
+        if (!confirm(`Remover o acesso de ${u.nome}?`)) return;
+        await api('DELETE', `/api/admin/usuarios?id=${id}`); aviso(`${u.nome} removido.`); return carregarAba();
+    }
+  } catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+});
+
+async function exportarExcel() {
+  lista = await api('GET', '/api/admin/printers');
+  const cor = (d, c) => { const s = (d?.suprimentos || []).find(x => x.tipo === 'toner' && x.cor === c); return s?.pct ?? null; };
+  const cil = d => (d?.suprimentos || []).filter(s => s.tipo === 'cilindro' || /drum|cilindro|imaging|imagem|\biu\b/i.test(s.nome || ''))
+    .map(s => `${s.nome.replace(/,?\s*PN\s+\S+/i, '')}: ${s.pct === null ? 'ok' : Math.round(s.pct) + '%'}`).join(' | ');
+  const cab = ['Patrimônio', 'IP', 'Apelido', 'Edifício', 'Nome na rede', 'Local (impressora)', 'Modelo', 'Serial', 'Situação',
+    'Toner Preto %', 'Toner Ciano %', 'Toner Magenta %', 'Toner Amarelo %', 'Cilindros', 'Total páginas', 'A4 P&B', 'A4 cor', 'A3 P&B', 'A3 cor', 'Última leitura', 'Observação'];
+  const linhas = lista.map(p => {
+    const d = p.dados || {}, k = d.contadores || {};
+    return [p.patrimonio || '', p.ip, p.apelido || '', p.setor || '', d.nome || '', d.local || '', d.modelo || '', d.serial || '',
+      !p.ativo ? 'Pausada' : p.online === true ? 'Online' : p.online === false ? 'Sem resposta' : 'Aguardando',
+      cor(d, 'preto'), cor(d, 'ciano'), cor(d, 'magenta'), cor(d, 'amarelo'), cil(d),
+      k.total ?? null, k.a4_pb ?? null, k.a4_cor ?? null, k.a3_pb ?? null, k.a3_cor ?? null,
+      p.atualizado_em ? new Date(p.atualizado_em).toLocaleString('pt-BR') : '', p.observacao || ''];
+  });
+  const larg = cab.map((h, i) => Math.max(10, Math.min(45, h.length + 3, ...linhas.map(l => String(l[i] ?? '').length + 2))));
+  const blob = planilhaXlsx(cab, linhas, larg, 'Impressoras');
+  salvarArquivo(`impressoras-${new Date().toISOString().slice(0, 10)}.xlsx`, blob);
+  aviso(`Planilha gerada com ${linhas.length} impressora(s).`);
+}
+
+async function carregarAba() {
+  if (aba === 'impressoras' || aba === 'painel') { const r = await api('GET', '/api/admin/printers?com=modelos'); lista = r.impressoras; modelosLista = r.modelos; edificios = r.edificios; }
+  if (aba === 'usuarios') usuarios = await api('GET', '/api/admin/usuarios');
+  if (aba === 'painel') { const r = await api('GET', '/api/admin/ajustes'); chaveTV = r.chave_tv; mon = r.monitoramento; horasMes = r.horas_mes; }
+  desenhar();
+}
+async function iniciar() {
+  if (!token) return telaLogin();
+  try { eu = await api('GET', '/api/admin/login'); tela(); await carregarAba(); }
+  catch (e) { if (e.message !== 'sessao') { telaLogin(e.message); } }
+}
+iniciar();
+setInterval(() => { if (eu && aba === 'impressoras' && editando === null && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') carregarAba().catch(() => {}); }, 60000);
+</script>
+</body>
+</html>
+

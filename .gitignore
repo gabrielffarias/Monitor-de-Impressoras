@@ -1,0 +1,10 @@
+node_modules/
+public/vendor/
+.env
+.env.*
+!.env.example
+.vercel/
+*.log
+agente/agente.json
+agente/*.exe
+agente/agente-linux

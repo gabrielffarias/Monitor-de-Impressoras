@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estoque · Impressoras</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📦</text></svg>">
+<style>
+  :root { --bg:#0a0d12; --card:#121821; --line:#1f2733; --txt:#e8edf3; --mut:#8a96a8; --azul:#2563eb; --ok:#2fbf71; --crit:#ff4d4f; --baixo:#f5b000; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 22px; } .mut { color: var(--mut); font-size: 13px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .kpi b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .kpi.alerta b { color: var(--crit); } .kpi.aviso b { color: var(--baixo); }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .box.pend { border-color: #6b4a10; background: #1b1609; }
+  .box h2 { font-size: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  label { display: grid; gap: 4px; font-size: 12px; color: var(--mut); }
+  input, select, textarea { background: #0b1017; border: 1px solid var(--line); color: var(--txt); border-radius: 7px; padding: 8px 10px; font: inherit; width: 100%; }
+  button { background: #1f2937; color: var(--txt); border: 1px solid var(--line); border-radius: 7px; padding: 8px 13px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.pri { background: var(--azul); border-color: var(--azul); }
+  button.perigo { color: #ffb4b6; border-color: #5a1d20; }
+  button.peq { padding: 4px 9px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tabela { overflow-x: auto; }
+  .saldo { display: inline-block; min-width: 2.2em; text-align: center; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #13301f; color: #8ff0b8; }
+  .saldo.baixo { background: #3a2b07; color: #ffd166; } .saldo.zero { background: #3a1214; color: #ffb4b6; }
+  .cor { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; border: 1px solid #0006; }
+  .mais { color: var(--ok); } .menos { color: #ff9a9a; }
+  .riscado { text-decoration: line-through; opacity: .5; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; display: none; }
+  .msg.on { display: block; } .msg.ok { background: #0f2a1b; color: #8ff0b8; } .msg.erro { background: #3a1214; color: #ffb4b6; }
+  .fundo { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: flex-start; justify-content: center; z-index: 10; padding: 5vh 1em; overflow-y: auto; }
+  .fundo.on { display: flex; }
+  .janela { background: #0f141c; border: 1px solid var(--line); border-radius: 10px; width: min(720px, 100%); padding: 18px; display: grid; gap: 14px; }
+  .janela .cab { display: flex; justify-content: space-between; align-items: center; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .g3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .g2, .g3 { grid-template-columns: 1fr; } }
+  .linhasNota td { padding: 5px; }
+  .dica { background: #101a2b; border: 1px solid #1e3352; color: #a9c4ee; border-radius: 8px; padding: 9px 11px; font-size: 13px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #1f2937; color: var(--mut); }
+  a { color: #7aa7ff; }
+</style>
+<script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
+<style>.embed body { padding: 4px 2px; } .embed .nav, .embed header h1 { display: none; } .embed header { margin-bottom: 8px; }</style>
+</head>
+<body>
+<header><h1>📦 Estoque</h1>
+  <div class="acoes"><a class="nav" href="/admin"><button>← Admin</button></a><a class="nav" href="/" target="_blank"><button>Painel</button></a></div></header>
+<div id="msg" class="msg"></div>
+<div id="app"><p class="mut">Carregando…</p></div>
+<div class="fundo" id="fundo"><div class="janela" id="janela"></div></div>
+<script src="/xlsx.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+const TIPOS = { toner: 'Toner', cilindro: 'Cilindro / unid. imagem', fusor: 'Fusor', kit: 'Kit de manutenção', residuo: 'Recipiente de resíduo', outro: 'Outro' };
+const CORES = { preto: '#e9edf2', ciano: '#17b8e6', magenta: '#e6338a', amarelo: '#f2d200', cor: 'linear-gradient(135deg,#17b8e6,#e6338a,#f2d200)' };
+const NOMES_COR = { preto: 'Preto', ciano: 'Ciano', magenta: 'Magenta', amarelo: 'Amarelo', cor: 'Colorido (CMY junto)' };
+let token = null; try { token = localStorage.getItem('sessao'); } catch {}
+let D = { itens: [], pendentes: [], movimentos: [], solicitacoes: [], config: { cobertura_dias: 15 }, modelos: [] }, filtro = '', qtdSol = {};
+
+async function api(metodo, corpo) {
+  const r = await fetch('/api/admin/estoque', { method: metodo, headers: { 'x-sessao': token || '', 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { (window.top || window).location.href = '/admin'; throw new Error('sessao'); }
+  if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+  return j;
+}
+function aviso(t, tipo = 'ok') { const m = $('#msg'); m.className = `msg on ${tipo}`; m.textContent = t; scrollTo(0, 0); clearTimeout(aviso.x); aviso.x = setTimeout(() => m.className = 'msg', 6000); }
+const quando = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const opcoesItens = (sel) => `<option value="">— escolha o item —</option>` + D.itens.map(i => `<option value="${i.id}" ${sel == i.id ? 'selected' : ''}>${esc(i.descricao)}${i.codigo ? ' · ' + esc(i.codigo) : ''} (saldo ${i.saldo})</option>`).join('');
+function classeSaldo(i) { return i.saldo <= 0 ? 'zero' : i.saldo <= i.minimo ? 'baixo' : ''; }
+
+function render() {
+  const baixos = D.itens.filter(i => i.saldo <= i.minimo).length;
+  const usados = D.itens.reduce((t, i) => t + i.usados_30d, 0);
+  const f = filtro.toLowerCase();
+  const itens = D.itens.filter(i => !f || [i.codigo, i.descricao, i.compativel, TIPOS[i.tipo], i.cor].some(x => (x || '').toLowerCase().includes(f)));
+  $('#app').innerHTML = `
+    <div class="resumo">
+      <div class="kpi"><b>${D.itens.length}</b><span class="mut">itens cadastrados</span></div>
+      <div class="kpi ${baixos ? 'alerta' : ''}"><b>${baixos}</b><span class="mut">no mínimo ou abaixo</span></div>
+      <div class="kpi ${D.pendentes.length ? 'aviso' : ''}"><b>${D.pendentes.length}</b><span class="mut">trocas sem item</span></div>
+      <div class="kpi"><b>${usados}</b><span class="mut">trocas nos últimos 30 dias</span></div>
+    </div>
+    ${blocoSolicitacao()}
+    ${D.pendentes.length ? `<div class="box pend"><h2>⚠ Trocas detectadas sem item no estoque · ${D.pendentes.length}</h2>
+      <p class="mut" style="margin-bottom:10px">O agente viu a troca mas não sabe qual item do estoque é. Escolha o item para dar baixa. Marcando "lembrar", as próximas trocas desse suprimento nesse modelo dão baixa sozinhas.</p>
+      <div class="tabela"><table><thead><tr><th>Quando</th><th>Impressora</th><th>Suprimento</th><th>Item do estoque</th><th></th></tr></thead><tbody>
+      ${D.pendentes.map(m => `<tr data-id="${m.id}"><td class="mut">${quando(m.criado_em)}</td><td>${esc(m.equipamento)}<div class="mut">${esc(m.modelo)}</div></td>
+        <td>${esc(m.suprimento)}<div class="mut">${esc(m.obs)}</div></td>
+        <td style="min-width:220px"><select name="item">${opcoesItens()}</select><label style="display:flex;gap:6px;align-items:center;margin-top:5px"><input type="checkbox" name="lembrar" checked style="width:auto">lembrar</label></td>
+        <td style="white-space:nowrap"><button class="pri peq" data-a="resolver">Dar baixa</button> <button class="peq" data-a="ignorar">Ignorar</button></td></tr>`).join('')}
+      </tbody></table></div></div>` : ''}
+    <div class="box"><h2>Itens<span class="acoes">
+        <input id="busca" placeholder="buscar código, descrição..." style="width:220px" value="${esc(filtro)}">
+        <button data-a="novoItem">+ Novo item</button><button class="pri" data-a="nota">Lançar nota fiscal</button>
+        <button data-a="ajuste">Ajuste / saída</button><button data-a="exportar">Exportar Excel</button></span></h2>
+      <div class="tabela"><table><thead><tr><th>Código</th><th>Descrição</th><th>Tipo</th><th>Compatível com</th><th class="n">Saldo</th><th class="n">Mínimo</th><th class="n">Usados 30d</th><th class="n" title="Média de páginas entre uma troca e outra, medida pelo contador">Rendimento real</th><th></th></tr></thead><tbody>
+      ${itens.map(i => `<tr data-id="${i.id}"><td>${esc(i.codigo || '—')}</td><td>${i.cor && CORES[i.cor] ? `<span class="cor" style="background:${CORES[i.cor]}"></span>` : ''}${esc(i.descricao)}</td>
+        <td class="mut">${esc(TIPOS[i.tipo] || i.tipo)}</td><td class="mut">${esc(i.compativel || '')}</td>
+        <td class="n"><span class="saldo ${classeSaldo(i)}">${i.saldo}</span></td><td class="n mut">${i.minimo}</td><td class="n mut">${i.usados_30d || ''}</td>
+        <td class="n">${rendCelula(i)}</td>
+        <td style="white-space:nowrap;text-align:right"><button class="peq" data-a="editarItem">Editar</button> <button class="peq perigo" data-a="removerItem">Remover</button></td></tr>`).join('')
+        || `<tr><td colspan="9" class="mut" style="padding:18px">${D.itens.length ? 'Nada encontrado.' : 'Nenhum item ainda. Cadastre os toners e cilindros que vocês usam (com o código/part number, ex.: 106R03745) ou lance uma nota.'}</td></tr>`}
+      </tbody></table></div>
+      <p class="mut" style="margin-top:8px">A baixa da troca é automática quando o <b>código</b> (part number) bate com o que a impressora informa, ou quando o item tem o <b>modelo, tipo e cor</b> certos. Se não der para saber, a troca aparece em "trocas sem item" para você escolher uma vez.</p>
+    </div>
+    <div class="box"><h2>Modelos de impressora<span class="acoes"><button class="peq" data-a="novoModelo">+ Modelo</button></span></h2>
+      <p class="mut" style="margin-bottom:8px">Os modelos entram sozinhos quando o agente lê uma impressora nova. Aqui você só ajusta o nome curto que aparece nas listas.</p>
+      <div class="tabela"><table><thead><tr><th>Nome</th><th>Como a impressora informa</th><th class="n">Impressoras</th><th class="n">Itens</th><th></th></tr></thead><tbody>
+      ${D.modelos.map(m => `<tr data-id="${m.id}"><td><b>${esc(m.nome)}</b></td><td class="mut">${esc(m.snmp || 'cadastrado à mão')}</td><td class="n">${m.impressoras || ''}</td>
+        <td class="n">${D.itens.filter(i => (i.modelos || []).includes(m.id)).length || ''}</td>
+        <td style="white-space:nowrap;text-align:right"><button class="peq" data-a="renomearModelo">Renomear</button> <button class="peq perigo" data-a="removerModelo">Remover</button></td></tr>`).join('')
+        || '<tr><td colspan="5" class="mut" style="padding:14px">Nenhum modelo ainda. Eles aparecem na próxima leitura do agente.</td></tr>'}
+      </tbody></table></div>
+    </div>
+    <div class="box"><h2>Movimentações</h2>
+      <div class="tabela"><table><thead><tr><th>Quando</th><th>Movimento</th><th>Item</th><th class="n">Qtd</th><th>Detalhe</th><th>Por</th><th></th></tr></thead><tbody>
+      ${D.movimentos.map(m => `<tr data-id="${m.id}" class="${m.situacao !== 'ok' ? 'riscado' : ''}"><td class="mut">${quando(m.criado_em)}</td>
+        <td>${m.origem === 'nota' ? `Entrada · NF ${esc(m.nf || '')}` : m.origem === 'sede' ? 'Entrada · vindo da sede' : m.origem === 'troca' ? 'Troca na impressora' : 'Ajuste'}${m.situacao !== 'ok' ? ` <span class="tag">${m.situacao}</span>` : ''}</td>
+        <td>${esc(m.item || '—')}</td><td class="n ${m.qtd > 0 ? 'mais' : 'menos'}">${m.qtd > 0 ? '+' : ''}${m.qtd}</td>
+        <td class="mut">${esc(m.origem === 'troca' ? `${m.equipamento} · ${m.suprimento} (${m.obs || ''})${m.rendimento ? ` · rendeu ${m.rendimento.toLocaleString('pt-BR')} págs` : ''}` : m.origem === 'nota' ? (m.fornecedor || '') : (m.obs || ''))}</td>
+        <td class="mut">${esc(m.usuario || '')}</td>
+        <td>${m.situacao === 'ok' ? '<button class="peq" data-a="estornar">Estornar</button>' : ''}</td></tr>`).join('')
+        || '<tr><td colspan="7" class="mut" style="padding:18px">Nenhuma movimentação ainda.</td></tr>'}
+      </tbody></table></div></div>`;
+  document.querySelectorAll('.qsol').forEach(x => x.oninput = () => { qtdSol[x.dataset.id] = Number(x.value); });
+  const b = $('#busca');
+  b.oninput = e => { filtro = e.target.value; const p = e.target.selectionStart; render(); const n = $('#busca'); n.focus(); n.setSelectionRange(p, p); };
+}
+
+function rendCelula(i) {
+  if (!i.rendimento_medio) return '<span class="mut">—</span>';
+  const pc = i.rendimento_nominal ? Math.round(i.rendimento_medio / i.rendimento_nominal * 100) : null;
+  return `${i.rendimento_medio.toLocaleString('pt-BR')}<div class="mut" style="font-size:12px">${i.rendimento_n} troca${i.rendimento_n > 1 ? 's' : ''}${pc ? ` · <span style="color:${pc >= 90 ? 'var(--ok,#2fbf71)' : '#ff9a9a'}">${pc}% do prometido</span>` : ''}</div>`;
+}
+
+function blocoSolicitacao() {
+  const abertas = D.solicitacoes.filter(s => s.status === 'aberta');
+  const lista = D.itens.filter(i => i.sugerido > 0 || qtdSol[i.id] > 0);
+  const hist = D.solicitacoes.filter(s => s.status !== 'aberta').slice(0, 5);
+  return `<div class="box"><h2>📦 Solicitação à sede<span class="acoes">
+      <label style="display:flex;gap:6px;align-items:center;font-weight:400;font-size:13px">cobrir <input id="cob" type="number" min="3" max="90" value="${D.config.cobertura_dias}" style="width:64px;padding:4px 6px"> dias</label>
+      <button class="peq" data-a="salvarCob">Recalcular</button><button class="peq" data-a="addSol">+ Item</button></span></h2>
+    ${abertas.map(s => `<div class="box" style="margin-bottom:10px;background:#0f1a2b;border-color:#24406b" data-sol="${s.id}">
+      <b>Pedido #${s.id}</b> <span class="mut">· aberto em ${quando(s.criado_em)} por ${esc(s.usuario || '')} · aguardando chegar</span>
+      <div style="margin:6px 0">${s.itens.map(x => `${x.qtd}× ${esc(x.descricao)}${x.codigo ? ` <span class="mut">(${esc(x.codigo)})</span>` : ''}`).join('<br>')}</div>
+      ${s.obs ? `<div class="mut">${esc(s.obs)}</div>` : ''}
+      <div class="acoes" style="margin-top:6px"><button class="pri peq" data-a="receber" data-id="${s.id}">Chegou: dar entrada</button>
+        <button class="peq" data-a="copiarSol" data-id="${s.id}">Copiar texto</button><button class="peq perigo" data-a="cancelarSol" data-id="${s.id}">Cancelar</button></div></div>`).join('')}
+    ${lista.length ? `<p class="mut" style="margin-bottom:8px">Sugestão para os próximos ${D.config.cobertura_dias} dias, pelo que foi usado nos últimos 30 dias e pelas trocas previstas, mais o mínimo, menos o saldo e o que já foi pedido. Ajuste as quantidades antes de pedir.</p>
+      <div class="tabela"><table><thead><tr><th>Item</th><th class="n">Saldo</th><th class="n">Já pedido</th><th>Por quê</th><th class="n" style="width:90px">Pedir</th></tr></thead><tbody>
+      ${lista.map(i => `<tr data-id="${i.id}"><td>${esc(i.descricao)}<div class="mut">${esc(i.codigo || '')}</div></td>
+        <td class="n"><span class="saldo ${classeSaldo(i)}">${i.saldo}</span></td><td class="n mut">${i.em_aberto || ''}</td>
+        <td class="mut" style="font-size:13px">${[i.usados_30d ? `${i.usados_30d} troca(s) em 30 dias` : '', ...i.previstas.map(p => `${esc(p.impressora)} acaba em ~${p.dias}d`), i.saldo <= i.minimo ? `mínimo ${i.minimo}` : ''].filter(Boolean).join(' · ') || 'adicionado à mão'}</td>
+        <td class="n"><input class="qsol" data-id="${i.id}" type="number" min="0" value="${qtdSol[i.id] ?? i.sugerido}" style="width:70px;padding:4px 6px;text-align:right"></td></tr>`).join('')}
+      </tbody></table></div>
+      <label style="display:block;margin-top:10px">Observação (opcional)<input id="obsSol" placeholder="ex.: urgente, entregar na portaria 2"></label>
+      <div class="acoes" style="margin-top:10px"><button class="pri" data-a="solicitar">Gerar pedido</button></div>`
+    : `<p class="mut">${abertas.length ? 'Nada a mais para pedir agora.' : 'Estoque cobre os próximos ' + D.config.cobertura_dias + ' dias. Nada para pedir agora.'}</p>`}
+    ${hist.length ? `<details style="margin-top:10px"><summary class="mut" style="cursor:pointer">Pedidos anteriores</summary>${hist.map(s => `<div class="mut" style="margin-top:6px">#${s.id} · ${quando(s.criado_em)} · ${s.status}${s.recebida_em ? ' em ' + quando(s.recebida_em) : ''} — ${s.itens.map(x => `${x.qtd}× ${esc(x.descricao)}`).join(', ')}</div>`).join('')}</details>` : ''}
+  </div>`;
+}
+function textoSolicitacao(s) {
+  return `Solicitação de suprimentos (pedido #${s.id}, ${new Date(s.criado_em).toLocaleDateString('pt-BR')})\n\n` +
+    s.itens.map(x => `• ${x.qtd}x ${x.descricao}${x.codigo ? ' (' + x.codigo + ')' : ''}`).join('\n') + (s.obs ? `\n\nObs.: ${s.obs}` : '') + `\n\nSolicitado por ${s.usuario || ''}`;
+}
+async function copiar(t) { try { await navigator.clipboard.writeText(t); aviso('Texto copiado. Cole no e-mail ou WhatsApp para a sede.'); } catch { prompt('Copie o texto:', t); } }
+function janelaReceber(s) {
+  abrir(`<div class="cab"><h3>Chegou o pedido #${s.id}</h3><button data-a="fechar">✕</button></div>
+    <p class="mut" style="margin-bottom:10px">Confira o que chegou. Se veio menos, corrija a quantidade.</p>
+    <form id="fRec" style="display:grid;gap:8px">${s.itens.map(x => `<label style="display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center">${esc(x.descricao)}<input type="number" min="0" name="${x.item_id}" value="${x.qtd}"></label>`).join('')}
+    <div class="acoes"><button class="pri">Dar entrada</button><button type="button" data-a="fechar">Cancelar</button></div></form>`);
+  $('#fRec').onsubmit = async e => {
+    e.preventDefault();
+    const itens = [...new FormData(e.target)].map(([item_id, qtd]) => ({ item_id, qtd }));
+    try { await api('POST', { acao: 'receber', id: s.id, itens }); fechar(); aviso('Entrada feita no estoque.'); carregar(); } catch (err) { aviso(err.message, 'erro'); }
+  };
+}
+
+function abrir(html) { $('#janela').innerHTML = html; $('#fundo').classList.add('on'); }
+function fechar() { $('#fundo').classList.remove('on'); }
+$('#fundo').addEventListener('mousedown', e => { if (e.target.id === 'fundo') fechar(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+
+function janelaItem(i = {}) {
+  abrir(`<div class="cab"><h3>${i.id ? 'Editar item' : 'Novo item'}</h3><button data-a="fechar">✕</button></div>
+    <form id="fItem" class="grid" style="display:grid;gap:10px">
+      <div class="g2"><label>Código / part number<input name="codigo" value="${esc(i.codigo)}" placeholder="ex.: 106R03745"></label>
+        <label>Tipo<select name="tipo">${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${(i.tipo || 'toner') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+      <label>Descrição<input name="descricao" value="${esc(i.descricao)}" placeholder="ex.: Toner Preto VersaLink C8170" required></label>
+      <div class="g2"><label>Cor<select name="cor"><option value="">Não se aplica</option>${Object.keys(CORES).map(c => `<option value="${c}" ${i.cor === c ? 'selected' : ''}>${NOMES_COR[c]}</option>`).join('')}</select></label>
+        <label>Estoque mínimo<input name="minimo" type="number" min="0" value="${i.minimo ?? 1}"></label></div>
+      ${campoModelos(i)}
+      <label>Rendimento prometido (páginas, opcional)<input name="rendimento_nominal" type="number" min="0" value="${i.rendimento_nominal ?? ''}" placeholder="ex.: 10100 — o fabricante informa; serve para comparar com o real"></label>
+      ${i.id ? '' : '<label>Saldo atual (contagem de hoje)<input name="saldo_inicial" type="number" min="0" value="0"></label>'}
+      <div class="acoes"><button class="pri">Salvar</button><button type="button" data-a="fechar">Cancelar</button></div></form>`);
+  $('#fItem').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const modelos = f.getAll('modelo').map(Number); f.delete('modelo');
+    try { await api('POST', { acao: 'item', id: i.id, ...Object.fromEntries(f), modelos }); fechar(); aviso('Item salvo.'); carregar(); } catch (err) { aviso(err.message, 'erro'); }
+  };
+}
+
+// Modelos compatíveis: lista para marcar. Item antigo sem modelos marcados: sugere pelo texto "compatível com".
+function campoModelos(i) {
+  if (!D.modelos.length) return `<label>Compatível com (modelos)<input name="compativel" value="${esc(i.compativel)}" placeholder="ex.: C8170, C8070"></label>
+    <p class="mut">Os modelos viram lista assim que o agente ler as impressoras.</p>`;
+  const marcados = new Set(i.modelos || []);
+  let sugerido = false;
+  if (!marcados.size && i.compativel) {
+    const txt = norm(i.compativel);
+    for (const m of D.modelos) if (norm(m.nome).length >= 3 && txt.includes(norm(m.nome))) { marcados.add(m.id); sugerido = true; }
+  }
+  return `<div><div style="font-size:12px;color:var(--mut);margin-bottom:6px">Serve nos modelos${sugerido ? ' <span class="tag">sugerido pelo texto antigo, confira</span>' : ''}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${D.modelos.map(m => `<label style="display:flex;align-items:center;gap:6px;background:#0b1017;border:1px solid var(--line);border-radius:7px;padding:6px 10px;color:var(--txt);font-size:13px;cursor:pointer">
+      <input type="checkbox" name="modelo" value="${m.id}" ${marcados.has(m.id) ? 'checked' : ''} style="width:auto">${esc(m.nome)}</label>`).join('')}</div></div>`;
+}
+function janelaModelo(m = {}) {
+  abrir(`<div class="cab"><h3>${m.id ? 'Renomear modelo' : 'Novo modelo'}</h3><button data-a="fechar">✕</button></div>
+    <form id="fMod" style="display:grid;gap:10px"><label>Nome curto<input name="nome" value="${esc(m.nome)}" placeholder="ex.: C620" required></label>
+      ${m.id ? `<p class="mut">A impressora informa: ${esc(m.snmp || '—')}</p>` : '<label>Como a impressora informa (opcional)<input name="snmp" placeholder="ex.: Xerox VersaLink C620"></label><p class="mut">Use para um modelo que ainda não está ligado na rede. Quando ligar, se o nome bater, já fica associado.</p>'}
+      <div class="acoes"><button class="pri">Salvar</button><button type="button" data-a="fechar">Cancelar</button></div></form>`);
+  $('#fMod').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    try { await api('POST', { acao: 'modelo', id: m.id, ...f }); fechar(); aviso('Modelo salvo.'); carregar(); } catch (err) { aviso(err.message, 'erro'); }
+  };
+}
+
+function janelaAjuste() {
+  abrir(`<div class="cab"><h3>Ajuste / saída manual</h3><button data-a="fechar">✕</button></div>
+    <div class="dica">Use para saída que o agente não pega (ex.: toner levado para outro lugar), perda, ou para acertar o saldo depois de uma contagem. Negativo tira, positivo põe.</div>
+    <form id="fAj" style="display:grid;gap:10px"><label>Item<select name="item_id" required>${opcoesItens()}</select></label>
+      <div class="g2"><label>Quantidade (ex.: -1 ou 2)<input name="qtd" type="number" required></label><label>Motivo<input name="obs" placeholder="ex.: contagem de dezembro"></label></div>
+      <div class="acoes"><button class="pri">Lançar</button><button type="button" data-a="fechar">Cancelar</button></div></form>`);
+  $('#fAj').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    try { await api('POST', { acao: 'ajuste', ...f }); fechar(); aviso('Ajuste lançado.'); carregar(); } catch (err) { aviso(err.message, 'erro'); }
+  };
+}
+
+let linhasNota = [];
+function janelaNota() {
+  linhasNota = [{ item_id: '', qtd: 1 }];
+  abrir(`<div class="cab"><h3>Lançar nota fiscal</h3><button data-a="fechar">✕</button></div>
+    <div class="dica">Escolha o PDF da nota (DANFE) que eu leio número, chave, data, fornecedor e os itens que já estão cadastrados. Confira antes de salvar. Também dá para preencher tudo na mão.</div>
+    <label>PDF da nota (opcional)<input type="file" id="pdf" accept="application/pdf"></label>
+    <div id="lido" class="mut"></div>
+    <form id="fNota" style="display:grid;gap:10px">
+      <div class="g3"><label>Fornecedor<input name="fornecedor"></label><label>Número da NF<input name="numero"></label><label>Emissão<input name="emissao" type="date"></label></div>
+      <label>Chave de acesso (44 números)<input name="chave" inputmode="numeric"></label>
+      <div><table class="linhasNota"><thead><tr><th>Item</th><th style="width:110px">Qtd</th><th style="width:40px"></th></tr></thead><tbody id="linhas"></tbody></table>
+        <button type="button" class="peq" data-a="maisLinha" style="margin-top:6px">+ linha</button></div>
+      <div class="acoes"><button class="pri">Dar entrada</button><button type="button" data-a="fechar">Cancelar</button></div></form>`);
+  desenharLinhas();
+  $('#pdf').onchange = e => e.target.files[0] && lerPdf(e.target.files[0]);
+  $('#fNota').onsubmit = async e => {
+    e.preventDefault(); lerLinhas(); const f = Object.fromEntries(new FormData(e.target));
+    try { await api('POST', { acao: 'nota', ...f, itens: linhasNota }); fechar(); aviso('Entrada da nota lançada.'); carregar(); } catch (err) { aviso(err.message, 'erro'); }
+  };
+}
+function desenharLinhas() {
+  $('#linhas').innerHTML = linhasNota.map((l, k) => `<tr data-k="${k}"><td><select name="li">${opcoesItens(l.item_id)}</select>${l.aviso ? `<div class="mut">${esc(l.aviso)}</div>` : ''}</td>
+    <td><input name="lq" type="number" min="1" value="${l.qtd}"></td><td><button type="button" class="peq" data-a="tiraLinha">✕</button></td></tr>`).join('');
+}
+function lerLinhas() {
+  linhasNota = [...document.querySelectorAll('#linhas tr')].map(tr => ({ item_id: tr.querySelector('[name=li]').value, qtd: Number(tr.querySelector('[name=lq]').value) }));
+}
+
+async function textoDoPdf(arquivo) {
+  const pdfjs = await import('/vendor/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs';
+  const doc = await pdfjs.getDocument({ data: await arquivo.arrayBuffer() }).promise;
+  const tokens = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const c = await (await doc.getPage(p)).getTextContent();
+    for (const it of c.items) if (it.str && it.str.trim()) tokens.push(...it.str.trim().split(/\s+/));
+  }
+  return tokens;
+}
+async function lerPdf(arquivo) {
+  const lido = $('#lido'); lido.textContent = 'Lendo o PDF…';
+  let tk;
+  try { tk = await textoDoPdf(arquivo); } catch (e) { lido.textContent = 'Não consegui ler esse PDF (' + e.message + '). Preencha na mão.'; return; }
+  if (!tk.length) { lido.textContent = 'Esse PDF não tem texto (é imagem escaneada). Preencha na mão.'; return; }
+  const txt = tk.join(' '), f = $('#fNota');
+  const achados = [];
+  const chave = (txt.match(/(?:\d{4}[\s.]?){10}\d{4}/) || [])[0];
+  if (chave) { f.chave.value = chave.replace(/\D/g, ''); achados.push('chave'); }
+  const num = txt.match(/N[º°o]\.?\s*:?\s*(\d{1,3}(?:\.\d{3}){1,2}|\d{4,9})/i);
+  if (num) { f.numero.value = String(Number(num[1].replace(/\D/g, ''))); achados.push('número'); }
+  const emi = txt.match(/EMISS[ÃA]O\D{0,40}(\d{2})\/(\d{2})\/(\d{4})/i) || txt.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (emi) { f.emissao.value = `${emi[3]}-${emi[2]}-${emi[1]}`; achados.push('emissão'); }
+  const forn = txt.match(/RECEBEMOS DE\s+(.{3,80}?)\s+OS PRODUTOS/i);
+  if (forn) { f.fornecedor.value = forn[1].trim(); achados.push('fornecedor'); }
+  const UN = /^(UN|UND|UNID|UNIDADE|PC|PÇ|PCA|PÇA|CX|KIT|CJ|PAR|PCT)$/i;
+  const linhas = [];
+  for (const i of D.itens.filter(i => norm(i.codigo).length >= 5)) {
+    const k = tk.findIndex(t => norm(t) === norm(i.codigo) || norm(t).includes(norm(i.codigo)));
+    if (k < 0) continue;
+    let qtd = null;
+    for (let j = k + 1; j < Math.min(tk.length - 1, k + 60); j++) if (UN.test(tk[j]) && /^\d{1,5}([.,]\d+)?$/.test(tk[j + 1])) { qtd = Math.round(Number(tk[j + 1].replace(/\./g, '').replace(',', '.'))); break; }
+    linhas.push({ item_id: i.id, qtd: qtd || 1, aviso: qtd ? '' : 'quantidade não encontrada, confira' });
+  }
+  if (linhas.length) { linhasNota = linhas; desenharLinhas(); }
+  const conhecidos = new Set(D.itens.map(i => norm(i.codigo)));
+  const novos = [...new Set((txt.match(/\b\d{3}[RN]\d{5}\b/g) || []).map(norm))].filter(c => !conhecidos.has(c));
+  lido.innerHTML = `Li: ${achados.join(', ') || 'nada do cabeçalho'}; ${linhas.length} item(ns) reconhecido(s).` +
+    (novos.length ? `<br>Códigos na nota que não estão cadastrados: <b>${novos.map(esc).join(', ')}</b>. Cadastre em "+ Novo item" e leia a nota de novo.` : '');
+}
+
+function exportar() {
+  const cab = ['Código', 'Descrição', 'Tipo', 'Cor', 'Compatível com', 'Saldo', 'Mínimo', 'Situação', 'Trocas 30 dias', 'Rendimento real (págs)', 'Rendimento prometido'];
+  const linhas = D.itens.map(i => [i.codigo || '', i.descricao, TIPOS[i.tipo] || i.tipo, i.cor || '', i.compativel || '', i.saldo, i.minimo,
+    i.saldo <= 0 ? 'Zerado' : i.saldo <= i.minimo ? 'Repor' : 'Ok', i.usados_30d, i.rendimento_medio ?? '', i.rendimento_nominal ?? '']);
+  baixarXlsx(`estoque-${new Date().toISOString().slice(0, 10)}.xlsx`, cab, linhas, 'Estoque');
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const tr = b.closest('tr'), id = Number(tr?.dataset.id);
+  try {
+    switch (b.dataset.a) {
+      case 'fechar': return fechar();
+      case 'novoItem': return janelaItem();
+      case 'editarItem': return janelaItem(D.itens.find(i => i.id === id));
+      case 'removerItem': {
+        const i = D.itens.find(x => x.id === id);
+        if (!confirm(`Remover "${i.descricao}" da lista? O histórico fica guardado.`)) return;
+        await api('POST', { acao: 'remover_item', id }); aviso('Item removido.'); return carregar();
+      }
+      case 'novoModelo': return janelaModelo();
+      case 'renomearModelo': return janelaModelo(D.modelos.find(m => m.id === id));
+      case 'removerModelo': {
+        const m = D.modelos.find(x => x.id === id);
+        if (!confirm(`Remover o modelo ${m.nome}?`)) return;
+        await api('POST', { acao: 'remover_modelo', id }); aviso('Modelo removido.'); return carregar();
+      }
+      case 'nota': return janelaNota();
+      case 'ajuste': return janelaAjuste();
+      case 'exportar': return exportar();
+      case 'maisLinha': lerLinhas(); linhasNota.push({ item_id: '', qtd: 1 }); return desenharLinhas();
+      case 'tiraLinha': lerLinhas(); linhasNota.splice(Number(tr.dataset.k), 1); if (!linhasNota.length) linhasNota.push({ item_id: '', qtd: 1 }); return desenharLinhas();
+      case 'resolver': {
+        const item_id = Number(tr.querySelector('[name=item]').value);
+        if (!item_id) return aviso('Escolha o item do estoque.', 'erro');
+        await api('POST', { acao: 'resolver', id, item_id, lembrar: tr.querySelector('[name=lembrar]').checked }); aviso('Baixa feita.'); return carregar();
+      }
+      case 'ignorar':
+        if (!confirm('Ignorar essa troca? Não vai mexer no estoque.')) return;
+        await api('POST', { acao: 'ignorar', id }); return carregar();
+      case 'salvarCob':
+        await api('POST', { acao: 'config', cobertura_dias: $('#cob').value }); qtdSol = {}; aviso('Sugestão recalculada.'); return carregar();
+      case 'addSol': {
+        const fora = D.itens.filter(i => !(i.sugerido > 0 || qtdSol[i.id] > 0));
+        if (!fora.length) return aviso('Todos os itens já estão na lista.', 'erro');
+        abrir(`<div class="cab"><h3>Adicionar item ao pedido</h3><button data-a="fechar">✕</button></div>
+          <form id="fAdd" style="display:grid;gap:10px"><select name="item">${fora.map(i => `<option value="${i.id}">${esc(i.descricao)}${i.codigo ? ' · ' + esc(i.codigo) : ''} (saldo ${i.saldo})</option>`).join('')}</select>
+          <input name="qtd" type="number" min="1" value="1"><div class="acoes"><button class="pri">Adicionar</button></div></form>`);
+        $('#fAdd').onsubmit = ev => { ev.preventDefault(); const f = new FormData(ev.target); qtdSol[f.get('item')] = Number(f.get('qtd')); fechar(); render(); };
+        return;
+      }
+      case 'solicitar': {
+        const itens = [...document.querySelectorAll('.qsol')].map(x => ({ item_id: Number(x.dataset.id), qtd: Number(x.value) })).filter(x => x.qtd > 0);
+        if (!itens.length) return aviso('Coloque a quantidade de pelo menos um item.', 'erro');
+        const s = await api('POST', { acao: 'solicitar', itens, obs: $('#obsSol').value });
+        qtdSol = {}; await carregar(); return copiar(textoSolicitacao(s));
+      }
+      case 'copiarSol': return copiar(textoSolicitacao(D.solicitacoes.find(s => s.id === Number(b.dataset.id))));
+      case 'receber': return janelaReceber(D.solicitacoes.find(s => s.id === Number(b.dataset.id)));
+      case 'cancelarSol':
+        if (!confirm('Cancelar esse pedido?')) return;
+        await api('POST', { acao: 'cancelar_solicitacao', id: Number(b.dataset.id) }); return carregar();
+      case 'estornar':
+        if (!confirm('Estornar esse movimento? O saldo volta como estava.')) return;
+        await api('POST', { acao: 'estornar', id }); aviso('Estornado.'); return carregar();
+    }
+  } catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+});
+
+async function carregar() {
+  if (!token) { location.href = '/admin'; return; }
+  try { D = await api('GET'); render(); } catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
+}
+carregar();
+</script>
+</body>
+</html>
+
