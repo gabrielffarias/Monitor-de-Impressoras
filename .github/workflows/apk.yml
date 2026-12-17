@@ -35,9 +35,9 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            # tira espaços e quebras de linha que entram ao copiar e colar o texto longo
-            KS_PASS="$(printf '%s' "$KS_PASS" | tr -d '\r\n')"
-            if ! printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d > app.keystore 2>/dev/null; then
+            # fica só com os caracteres do base64 (copiar e colar às vezes traz espaços, quebras e caracteres invisíveis)
+            KS_PASS="$(printf '%s' "$KS_PASS" | tr -cd 'A-Za-z0-9_-')"
+            if ! printf '%s' "$KS_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > app.keystore 2>/dev/null; then
               echo "::error::ANDROID_KEYSTORE_BASE64 não é um base64 válido (${#KS_B64} caracteres). Cole de novo o conteúdo inteiro do arquivo ANDROID_KEYSTORE_BASE64.txt."
               exit 1
             fi
