@@ -41,8 +41,13 @@ jobs:
               echo "::error::ANDROID_KEYSTORE_BASE64 não é um base64 válido (${#KS_B64} caracteres). Cole de novo o conteúdo inteiro do arquivo ANDROID_KEYSTORE_BASE64.txt."
               exit 1
             fi
-            if ! keytool -list -keystore app.keystore -storepass "$KS_PASS" > /dev/null 2>&1; then
-              echo "::error::O keystore abriu, mas a senha não confere. Cole de novo o conteúdo do ANDROID_KEYSTORE_PASSWORD.txt em ANDROID_KEYSTORE_PASSWORD."
+            TAM=$(stat -c %s app.keystore)
+            if ! ERRO=$(keytool -list -keystore app.keystore -storepass "$KS_PASS" 2>&1); then
+              if echo "$ERRO" | grep -qi "password"; then
+                echo "::error::Chave ok ($TAM bytes), mas a senha não confere (${#KS_PASS} caracteres; o certo são 24). Cole de novo o ANDROID_KEYSTORE_PASSWORD.txt."
+              else
+                echo "::error::A chave colada veio alterada ($TAM bytes; o certo são 2682). Cole de novo o ANDROID_KEYSTORE_BASE64.txt. Detalhe: $(echo "$ERRO" | tail -1)"
+              fi
               exit 1
             fi
           else
