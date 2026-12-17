@@ -35,7 +35,16 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
-            echo "$KS_B64" | base64 -d > app.keystore
+            # tira espaços e quebras de linha que entram ao copiar e colar o texto longo
+            KS_PASS="$(printf '%s' "$KS_PASS" | tr -d '\r\n')"
+            if ! printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d > app.keystore 2>/dev/null; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 não é um base64 válido (${#KS_B64} caracteres). Cole de novo o conteúdo inteiro do arquivo ANDROID_KEYSTORE_BASE64.txt."
+              exit 1
+            fi
+            if ! keytool -list -keystore app.keystore -storepass "$KS_PASS" > /dev/null 2>&1; then
+              echo "::error::O keystore abriu, mas a senha não confere. Cole de novo o conteúdo do ANDROID_KEYSTORE_PASSWORD.txt em ANDROID_KEYSTORE_PASSWORD."
+              exit 1
+            fi
           else
             echo "::warning::Sem os segredos da assinatura: usando chave de teste (cada versão pede desinstalar a anterior)"
             KS_PASS=chave-de-teste
