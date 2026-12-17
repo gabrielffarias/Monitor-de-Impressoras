@@ -39,3 +39,8 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // notificações push (Firebase). A configuração vem do servidor, então o APK não tem nada fixo.
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+}

@@ -33,7 +33,9 @@ Não precisa de servidor próprio: a API e as páginas rodam na **Vercel** e os 
 
 **Telegram**: toner crítico, fila travada, peça acabando, impressora que parou de responder e voltou, trocas de suprimento e estoque abaixo do mínimo.
 
-**App Android**: na primeira vez pede o endereço do painel, o usuário e a senha, e depois abre o admin direto. Nada fica fixo no app, então ele serve para qualquer instalação.
+**App Android**: painel feito para o celular (só ver as impressoras, tocar para os detalhes) e estoque com consulta e entrada/saída rápida. **Notificação push** no mesmo instante em que o agente lê: toner crítico, fila travada, peça acabando, impressora sem comunicação. Na primeira vez pede o endereço do painel, o usuário e a senha. Nada fica fixo no app, então ele serve para qualquer instalação.
+
+**Usuários com perfil**: **Admin** mexe em tudo; **Só painel** vê o painel e o estoque, sem mudar nada (ideal para a TV e para quem só acompanha).
 
 ## Como funciona
 
@@ -79,14 +81,25 @@ dev-server.js   servidor local para testes
    | `VIEW_KEY` | chave inicial do painel da TV |
    | `EDIFICIOS` | opcional: edifícios iniciais, separados por vírgula |
    | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | opcional: alertas no Telegram |
+   | `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_APP_CONFIG` | opcional: notificações no app (veja abaixo) |
 
 4. Abra `/admin`, entre com o usuário e a senha e cadastre as impressoras.
 5. Instale o **agente** no servidor de impressão: veja [`agente/LEIA-ME.md`](agente/LEIA-ME.md).
-6. Na TV, abra `https://seu-painel/?k=CHAVE_DA_TV` uma vez (a chave fica guardada).
+6. No admin, aba **Usuários**, crie um usuário de perfil **Só painel** (ex.: `tv`) e entre com ele na TV. O login fica guardado.
 
 ### App Android
 
 Baixe o `monitor-impressoras.apk` em [Releases](../../releases) e instale. O GitHub Actions gera um APK novo a cada mudança em `app-android/`.
+
+Na primeira vez ele pede o site do painel, o usuário e a senha e abre o painel do celular (`/app`, que também funciona no navegador).
+
+#### Notificações
+
+1. Crie um projeto grátis no [Firebase](https://console.firebase.google.com) e adicione um app **Android** com o pacote `app.monitor.impressoras`. Baixe o `google-services.json`.
+2. Em *Configurações do projeto → Contas de serviço*, clique em **Gerar nova chave privada** (baixa um JSON).
+3. Na Vercel, cadastre `FIREBASE_APP_CONFIG` com o conteúdo do `google-services.json` e `FIREBASE_SERVICE_ACCOUNT` com o conteúdo da chave privada. Faça um redeploy.
+
+O app busca a configuração no servidor ao entrar e pede permissão para notificar. Cada celular liga ou desliga na engrenagem ⚙️.
 
 Para que as versões novas instalem **por cima** da antiga, cadastre em *Settings → Secrets and variables → Actions* os segredos `ANDROID_KEYSTORE_BASE64` (o keystore em base64) e `ANDROID_KEYSTORE_PASSWORD`. Sem eles, o APK é assinado com uma chave de teste a cada build.
 

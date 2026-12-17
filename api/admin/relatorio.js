@@ -1,11 +1,11 @@
 import { q } from '../../lib/db.js';
 import { json, rota } from '../../lib/http.js';
-import { usuarioDe } from '../../lib/auth.js';
+import { adminDe } from '../../lib/auth.js';
 
 // Relatório interno: GET ?mes=2026-12 → páginas e trocas por impressora no mês, fechamento de contadores,
 // uso dos últimos 7 dias (parada / sobrecarregada) e trocas antes da hora.
 export default rota(async (req, res) => {
-  if (!(await usuarioDe(req))) return json(res, 401, { erro: 'faça login' });
+  if (!(await adminDe(req))) return json(res, 401, { erro: 'faça login' });
   const u = new URL(req.url, 'http://x');
   const [{ atual }] = await q(`SELECT to_char(NOW() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') AS atual`);
   const mes = /^\d{4}-\d{2}$/.test(u.searchParams.get('mes') || '') ? u.searchParams.get('mes') : atual;

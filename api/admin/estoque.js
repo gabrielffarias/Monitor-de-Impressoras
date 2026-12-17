@@ -59,6 +59,7 @@ export default rota(async (req, res) => {
     return json(res, 200, { itens, pendentes, movimentos, solicitacoes, config, modelos });
   }
   if (req.method !== 'POST') return json(res, 405, { erro: 'método não suportado' });
+  if (eu.perfil !== 'admin') return json(res, 403, { erro: 'seu usuário só pode ver o estoque' });
   const b = await lerCorpo(req);
 
   switch (b.acao) {

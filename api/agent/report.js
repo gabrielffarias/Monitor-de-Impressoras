@@ -3,6 +3,7 @@ import { json, ehAgente, lerCorpo, rota } from '../../lib/http.js';
 import { normalizar } from '../../lib/normaliza.js';
 import { LIMITE_CRITICO, LIMITE_BAIXO, FALHAS_PARA_OFFLINE, horarioDeAlerta } from '../../lib/config.js';
 import { enviarTelegram, esc } from '../../lib/telegram.js';
+import { enviarPush } from '../../lib/push.js';
 import { detectarTrocas, registrarTroca, acharItem, saldoDe, nomeCurtoModelo } from '../../lib/estoque.js';
 import { contadorPara, gravarDiario, gravarEventos, limpezaOcasional } from '../../lib/historico.js';
 
@@ -18,6 +19,12 @@ const PECA_ALERTA = 10, PECA_REARMA = 30;
 const ehPeca = s => !/drum|imaging|iu kit|cilindro/i.test(s.nome || '') && s.tipo !== 'cilindro' &&
   (['fusor', 'transferencia', 'residuo', 'revelador', 'limpeza'].includes(s.tipo) || /kit|maintenance|manuten/i.test(s.nome || ''));
 const nomePeca = n => String(n || '').replace(/,?\s*PN\s+\S+/i, '').trim();
+// nomes em português para a notificação do celular (o painel tem a tradução completa)
+const PECA_PT = [[/waste/i, 'Recipiente de resíduo'], [/fuser/i, 'Fusor'], [/transfer belt cleaner/i, 'Limpador da correia'], [/transfer roll/i, 'Rolo de transferência'],
+  [/transfer belt/i, 'Correia de transferência'], [/maintenance kit/i, 'Kit de manutenção'], [/feed roll/i, 'Rolos de alimentação'], [/developer/i, 'Revelador'], [/filter/i, 'Filtro']];
+const pecaPT = n => (PECA_PT.find(([re]) => re.test(n || '')) || [null, nomePeca(n)])[1];
+const TONER_PT = { preto: 'Toner preto', ciano: 'Toner ciano', magenta: 'Toner magenta', amarelo: 'Toner amarelo' };
+const ondeFica = (p, d) => [p.setor || d?.local, p.ip].filter(Boolean).join(' · ');
 const problemas = d => new Set([...(d?.erros || []), ...(d?.avisos || [])].filter(x => !SO_INFO.test(x) && (/jam|atolad/i.test(x) || !ROTINA.test(x))));
 
 // O agente manda aqui o resultado do ciclo (todas as impressoras de uma vez).
@@ -87,7 +94,8 @@ export default rota(async (req, res) => {
         if (s.pct <= LIMITE_CRITICO && !abertos.has(k) && podeAvisar) {
           const item = await acharItem(d.modelo, s, p.modelo_id);
           const est = item ? ` · estoque: ${await saldoDe(item.id)}` : '';
-          novos.push([p.id, chave, `🔴 <b>${esc(nome)}</b>${p.setor || d.local ? ' · ' + esc(p.setor || d.local) : ''}\n    ${esc(s.nome)}: <b>${s.pct}%</b>  (IP ${esc(p.ip)})${est}`]);
+          novos.push([p.id, chave, `🔴 <b>${esc(nome)}</b>${p.setor || d.local ? ' · ' + esc(p.setor || d.local) : ''}\n    ${esc(s.nome)}: <b>${s.pct}%</b>  (IP ${esc(p.ip)})${est}`,
+            { titulo: `🔴 Toner crítico · ${nome}`, texto: `${TONER_PT[s.cor] || s.nome}: ${s.pct}% · ${ondeFica(p, d)}${est}` }]);
         } else if (s.pct > LIMITE_BAIXO && abertos.has(k)) {
           await q('DELETE FROM alertas WHERE printer_id = $1 AND chave = $2', [p.id, chave]);
         }
@@ -99,7 +107,8 @@ export default rota(async (req, res) => {
           const item = await acharItem(d.modelo, s, p.modelo_id);
           const est = item ? ` · estoque: ${await saldoDe(item.id)}` : '';
           const txt = s.tipo === 'residuo' ? `quase cheio (${s.pct}% livre)` : `<b>${s.pct}%</b>`;
-          novos.push([p.id, chave, `🟡 <b>${esc(nome)}</b>${p.setor || d.local ? ' · ' + esc(p.setor || d.local) : ''}\n    ${esc(nomePeca(s.nome))}: ${txt}  (IP ${esc(p.ip)})${est}`]);
+          novos.push([p.id, chave, `🟡 <b>${esc(nome)}</b>${p.setor || d.local ? ' · ' + esc(p.setor || d.local) : ''}\n    ${esc(nomePeca(s.nome))}: ${txt}  (IP ${esc(p.ip)})${est}`,
+            { titulo: `🟡 ${pecaPT(s.nome)} ${s.tipo === 'residuo' ? 'quase cheio' : 'acabando'} · ${nome}`, texto: `${s.tipo === 'residuo' ? `${100 - s.pct}% cheio` : `${s.pct}%`} · ${ondeFica(p, d)}${est}` }]);
         } else if (s.pct > PECA_REARMA && abertos.has(k)) {
           await q('DELETE FROM alertas WHERE printer_id = $1 AND chave = $2', [p.id, chave]);
         }
@@ -107,7 +116,8 @@ export default rota(async (req, res) => {
       // Fila travada: avisa uma vez e rearma quando a mensagem some
       const fila = (d.avisos || []).find(a => FILA.test(a));
       if (fila && !abertos.has(`${p.id}|fila`) && podeAvisar) {
-        novos.push([p.id, 'fila', `🔴 <b>${esc(nome)}</b>${p.setor || d.local ? ' · ' + esc(p.setor || d.local) : ''}\n    <b>Fila travada</b>: trabalho esperando recurso (papel ou bandeja). Não imprime até resolver.  (IP ${esc(p.ip)})`]);
+        novos.push([p.id, 'fila', `🔴 <b>${esc(nome)}</b>${p.setor || d.local ? ' · ' + esc(p.setor || d.local) : ''}\n    <b>Fila travada</b>: trabalho esperando recurso (papel ou bandeja). Não imprime até resolver.  (IP ${esc(p.ip)})`,
+          { titulo: `🔴 Fila travada · ${nome}`, texto: `Trabalho esperando papel ou bandeja: não imprime até resolver. ${ondeFica(p, d)}` }]);
       } else if (!fila && abertos.has(`${p.id}|fila`)) {
         await q(`DELETE FROM alertas WHERE printer_id = $1 AND chave = 'fila'`, [p.id]);
       }
@@ -124,7 +134,8 @@ export default rota(async (req, res) => {
       const nome = p.apelido || l?.dados?.nome || p.ip;
       if (l.falhas === FALHAS_PARA_OFFLINE) eventos.push({ printer_id: p.id, tipo: 'offline', texto: 'Parou de responder', usuario: 'agente' });
       if (l.falhas >= FALHAS_PARA_OFFLINE && !abertos.has(`${p.id}|offline`) && podeAvisar) {
-        novos.push([p.id, 'offline', `⚫ <b>${esc(nome)}</b> sem resposta${p.setor ? ' · ' + esc(p.setor) : ''} (IP ${esc(p.ip)})`]);
+        novos.push([p.id, 'offline', `⚫ <b>${esc(nome)}</b> sem resposta${p.setor ? ' · ' + esc(p.setor) : ''} (IP ${esc(p.ip)})`,
+          { titulo: `⚫ Sem comunicação · ${nome}`, texto: ondeFica(p, l?.dados) }]);
       }
     }
   }
@@ -144,10 +155,13 @@ export default rota(async (req, res) => {
   if (trocas.length) partes.push(trocas.join('\n'));
   if (estoqueBaixo.size) partes.push(`<b>Estoque baixo</b>\n${[...estoqueBaixo.values()].join('\n')}`);
   if (partes.length) {
-    // Só marca como avisado se o Telegram aceitou; senão tenta de novo no próximo ciclo
-    if (await enviarTelegram(partes.join('\n\n'))) {
-      for (const [pid, chave] of novos) await q('INSERT INTO alertas (printer_id, chave) VALUES ($1, $2) ON CONFLICT DO NOTHING', [pid, chave]);
-    }
+    const tg = await enviarTelegram(partes.join('\n\n'));
+    // Celular: uma notificação por alerta (ou um resumo, se vierem muitos de uma vez)
+    let cel = 0;
+    if (novos.length > 4) cel = await enviarPush(`⚠️ ${novos.length} alertas nas impressoras`, novos.slice(0, 6).map(n => n[3].titulo.replace(/^\S+\s/, '')).join(' · '), { tag: 'resumo' });
+    else for (const n of novos) cel += await enviarPush(n[3].titulo, n[3].texto, { tag: `${n[0]}-${n[1]}`, impressora: n[0] });
+    // Só marca como avisado se chegou em algum lugar (Telegram ou celular); senão tenta de novo no próximo ciclo
+    if (tg || cel) for (const [pid, chave] of novos) await q('INSERT INTO alertas (printer_id, chave) VALUES ($1, $2) ON CONFLICT DO NOTHING', [pid, chave]);
   }
   json(res, 200, { ok: true, recebidas: resultados.length, alertas: novos.length, trocas: trocas.length });
 });

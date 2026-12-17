@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d12">
+<title>Impressoras</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖨️</text></svg>">
+<style>
+  :root { --bg:#0a0d12; --card:#121821; --card2:#0f141c; --line:#1f2733; --txt:#e8edf3; --mut:#8a96a8; --dim:#5b6676;
+          --ok:#2fbf71; --baixo:#f5b000; --crit:#ff4d4f; --erro:#ff8a3d; --azul:#2563eb;
+          --k:#e9edf2; --c:#17b8e6; --m:#e6338a; --y:#f2d200;
+          --topo: env(safe-area-inset-top, 0px); --base: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--txt); font: 15px/1.4 system-ui, -apple-system, Roboto, sans-serif; }
+  body { padding: calc(var(--topo) + 12px) 14px calc(var(--base) + 76px); }
+  .num { font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  header h1 { font-size: 20px; }
+  .hora { color: var(--mut); font-size: 12px; text-align: right; }
+  .icone { width: 38px; height: 38px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 18px; }
+
+  .resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+  .res { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 4px; text-align: center; }
+  .res b { display: block; font-size: 20px; }
+  .res span { font-size: 11px; color: var(--mut); }
+  .res.crit b { color: var(--crit); } .res.erro b { color: var(--erro); } .res.baixo b { color: var(--baixo); } .res.of b { color: #9aa3af; }
+
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--mut); font-weight: 600; margin: 14px 2px 8px; }
+  .lista { display: grid; gap: 8px; }
+  .imp { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; text-align: left; width: 100%; }
+  .imp.crit { border-left-color: var(--crit); } .imp.erro { border-left-color: var(--erro); } .imp.baixo { border-left-color: var(--baixo); }
+  .imp .l1 { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .imp .nome { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .imp .sub { font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { flex: none; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; text-transform: uppercase; letter-spacing: .03em; }
+  .tag.crit { background: var(--crit); color: #fff; } .tag.erro { background: var(--erro); color: #2a1100; } .tag.baixo { background: var(--baixo); color: #201600; }
+  .toners { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .toners.um { grid-template-columns: 1fr 3fr; }
+  .tn { display: grid; gap: 3px; }
+  .tn .barra { height: 6px; background: #222b37; border-radius: 99px; overflow: hidden; }
+  .tn .barra i { display: block; height: 100%; border-radius: 99px; }
+  .tn span { font-size: 12px; font-weight: 700; }
+  .tn.crit span { color: var(--crit); } .tn.baixo span { color: var(--baixo); }
+
+  .off { background: #241c06; border: 1px solid #5c4710; border-radius: 10px; padding: 10px 12px; color: #ffd166; font-size: 13px; }
+  .off b { display: block; margin-bottom: 4px; }
+  .off button { display: block; width: 100%; text-align: left; padding: 3px 0; color: #ffe2a0; }
+  .off button span { color: #b8a15e; font-size: 12px; }
+
+  /* estoque */
+  .busca { width: 100%; background: var(--card); border: 1px solid var(--line); color: var(--txt); border-radius: 10px; padding: 11px 12px; font: inherit; margin-bottom: 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .item .d { font-weight: 600; }
+  .item .c { font-size: 12px; color: var(--mut); grid-column: 1; }
+  .item .s { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 8px; }
+  .item .s b { font-size: 22px; min-width: 2ch; text-align: center; }
+  .item.pouco { border-color: #5c4710; } .item.pouco .s b { color: var(--baixo); }
+  .mais { width: 36px; height: 36px; border-radius: 10px; background: #1f2937; border: 1px solid var(--line); font-size: 20px; font-weight: 700; }
+  .filtros { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; }
+  .filtros button { white-space: nowrap; padding: 6px 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--mut); font-size: 13px; }
+  .filtros button.on { color: var(--txt); border-color: var(--azul); }
+
+  /* barra de baixo */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: #0d1219; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; padding-bottom: var(--base); z-index: 5; }
+  nav button { padding: 10px 0 12px; color: var(--mut); font-size: 12px; display: grid; gap: 2px; justify-items: center; }
+  nav button i { font-style: normal; font-size: 20px; }
+  nav button.on { color: var(--txt); }
+  nav button.on i { filter: none; }
+
+  /* folha de detalhes */
+  .fundo { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; z-index: 10; }
+  .fundo.on { display: block; }
+  .folha { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; background: var(--card2); border-top: 1px solid var(--line);
+           border-radius: 16px 16px 0 0; padding: 8px 16px calc(var(--base) + 18px); display: grid; gap: 14px; }
+  .pegador { width: 40px; height: 4px; border-radius: 99px; background: var(--line); margin: 4px auto 2px; }
+  .folha h3 { font-size: 18px; }
+  .folha h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--mut); margin-bottom: 6px; }
+  .msgs { display: grid; gap: 6px; }
+  .msgs div { background: #2b1a10; border: 1px solid #4a2a14; color: #ffc59e; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .msgs.neutro div { background: #141b25; border-color: var(--line); color: var(--mut); }
+  .linha { display: grid; grid-template-columns: 1fr 90px 64px; gap: 10px; align-items: center; font-size: 13px; padding: 3px 0; }
+  .linha .barra { height: 6px; background: #222b37; border-radius: 99px; overflow: hidden; }
+  .linha .barra i { display: block; height: 100%; }
+  .linha b { text-align: right; }
+  .linha .rot { color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+  .info span:nth-child(odd) { color: var(--mut); }
+  .pri { background: var(--azul); color: #fff; border-radius: 10px; padding: 13px; font-weight: 700; width: 100%; }
+  .sec { background: #1f2937; border: 1px solid var(--line); border-radius: 10px; padding: 12px; width: 100%; }
+  .passo { display: grid; grid-template-columns: 52px 1fr 52px; gap: 10px; align-items: center; }
+  .passo b { font-size: 34px; text-align: center; }
+  .passo button { height: 52px; border-radius: 12px; background: #1f2937; border: 1px solid var(--line); font-size: 26px; font-weight: 700; }
+  .tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tipos button { padding: 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+  .tipos button.on { border-color: var(--azul); background: #12203a; }
+  .opcao { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  .chave { position: relative; width: 46px; height: 26px; border-radius: 99px; background: #374151; flex: none; }
+  .chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .chave.on { background: var(--azul); } .chave.on::after { left: 23px; }
+
+  .login { max-width: 360px; margin: 12vh auto 0; display: grid; gap: 12px; text-align: center; }
+  .login input { background: var(--card); border: 1px solid var(--line); color: var(--txt); border-radius: 10px; padding: 13px; font: inherit; }
+  .vazio { color: var(--mut); text-align: center; padding: 40px 10px; }
+  .aviso { position: fixed; left: 14px; right: 14px; bottom: calc(var(--base) + 80px); background: #0f2a1b; color: #8ff0b8; border-radius: 10px; padding: 11px 13px; z-index: 20; display: none; }
+  .aviso.on { display: block; } .aviso.erro { background: #3a1214; color: #ffb4b6; }
+</style>
+</head>
+<body>
+<div id="app"><p class="vazio">Carregando…</p></div>
+<nav id="nav" hidden>
+  <button data-aba="painel" class="on"><i>🖨️</i>Painel</button>
+  <button data-aba="estoque"><i>📦</i>Estoque</button>
+</nav>
+<div class="fundo" id="fundo"><div class="folha" id="folha"></div></div>
+<div class="aviso" id="aviso"></div>
+<script src="/pt.js"></script>
+<script>
+// Painel para o celular (e para o app Android): só ver as impressoras e mexer rápido no estoque.
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR');
+const COR = { preto: 'var(--k)', ciano: 'var(--c)', magenta: 'var(--m)', amarelo: 'var(--y)' };
+const ROT = { preto: 'Preto', ciano: 'Ciano', magenta: 'Magenta', amarelo: 'Amarelo' };
+const ERRO_IGNORA = ['Pouco toner', 'Sem toner', 'Pouco papel', 'Sem papel', 'Bandeja vazia', 'Bandeja ausente', 'Bandeja de saída ausente', 'Saída quase cheia', 'Saída cheia'];
+const APP = window.App || null;   // ponte do app Android (notificações, trocar servidor)
+
+// login: o app abre /app#sessao=TOKEN (o # não vai para o servidor)
+let sessao = null; try { sessao = localStorage.getItem('sessao'); } catch {}
+{ const m = location.hash.match(/sessao=([\w-]+)/); if (m) { sessao = m[1]; try { localStorage.setItem('sessao', sessao); } catch {} history.replaceState(null, '', location.pathname); } }
+let eu = null, estado = null, estoque = null, aba = 'painel', abertaId = null, filtroEst = 'todos', buscaEst = '';
+
+async function api(metodo, url, corpo) {
+  const r = await fetch(url, { method: metodo, cache: 'no-store', headers: { 'x-sessao': sessao || '', 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { telaLogin('Entre de novo.'); throw new Error('sessao'); }
+  if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+  return j;
+}
+function aviso(t, erro) { const a = $('#aviso'); a.textContent = t; a.className = 'aviso on' + (erro ? ' erro' : ''); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.className = 'aviso', 3500); }
+
+function telaLogin(msg) {
+  try { localStorage.removeItem('sessao'); } catch {} sessao = null; eu = null;
+  $('#nav').hidden = true;
+  if (APP && APP.trocarServidor) { APP.trocarServidor(); return; }   // no app, volta para a tela de entrada dele
+  $('#app').innerHTML = `<form class="login"><div style="font-size:40px">🖨️</div><h1>Impressoras</h1><p style="color:var(--mut)">${esc(msg || 'Entre com seu usuário')}</p>
+    <input name="u" placeholder="usuário" autocomplete="username" autocapitalize="off"><input name="s" type="password" placeholder="senha" autocomplete="current-password">
+    <button class="pri">Entrar</button></form>`;
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: e.target.u.value, senha: e.target.s.value }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.erro);
+      sessao = j.token; try { localStorage.setItem('sessao', sessao); } catch {} iniciar();
+    } catch (err) { telaLogin(err.message || 'Não consegui entrar'); }
+  };
+}
+
+// ---------- regras (as mesmas do painel da TV) ----------
+const toners = d => (d?.suprimentos || []).filter(s => s.tipo === 'toner');
+const pecas = d => (d?.suprimentos || []).filter(s => s.tipo !== 'toner');
+const ehCilindro = s => s.tipo === 'cilindro' || /drum|cilindro|imaging|imagem|\biu\b|\bopc\b/i.test(s.nome || '');
+const ehResiduo = s => s.tipo === 'residuo' || /waste|res[ií]duo/i.test(s.nome || '');
+const cheio = s => s.pct === null ? null : Math.round(100 - s.pct);
+const minToner = d => { const t = toners(d).filter(s => s.pct !== null); return t.length ? Math.min(...t.map(s => s.pct)) : null; };
+const avisosReais = d => (d?.avisos || []).filter(a => !PT.informativo(a));
+const errosReais = d => { const e = (d?.erros || []).filter(x => !ERRO_IGNORA.includes(x)); return avisosReais(d).length ? e : e.filter(x => x !== 'Precisa de serviço'); };
+const pecasBaixas = (d, lim) => pecas(d).filter(s => s.pct !== null && !ehCilindro(s) && (ehResiduo(s) ? cheio(s) >= 90 : s.pct <= lim.baixo));
+function classificar(p, lim) {
+  if (!p.online) return { nivel: 'off', peso: 0 };
+  const d = p.dados || {}, min = minToner(d), eg = errosReais(d), pb = pecasBaixas(d, lim);
+  if ((d.avisos || []).some(PT.filaTravada)) return { nivel: 'crit', peso: 1, tag: 'Fila travada' };
+  if (min !== null && min <= lim.critico) return { nivel: 'crit', peso: 1, tag: 'Crítico' };
+  if (eg.length) return { nivel: 'erro', peso: 2, tag: eg[0] };
+  if (min !== null && min <= lim.baixo) return { nivel: 'baixo', peso: 3, tag: 'Toner baixo' };
+  if (pb.length) return { nivel: 'baixo', peso: 4, tag: ehResiduo(pb[0]) ? 'Resíduo cheio' : PT.nome(pb[0].nome) };
+  return { nivel: 'ok', peso: 9 };
+}
+const nomeDe = p => p.apelido || p.dados?.nome || p.ip;
+const modeloDe = p => String(p.dados?.modelo || '').replace(/^xerox\s+/i, '').replace(/\s*;.*$/, '').replace(/\s+(colou?r|multifunction|printer|mfp|series|pcl\d?|ps)\b.*$/i, '').trim();
+const nivelPct = (pct, lim) => pct === null ? '' : pct <= lim.critico ? 'crit' : pct <= lim.baixo ? 'baixo' : '';
+function tempo(iso) {
+  if (!iso) return 'nunca';
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  return s < 90 ? 'agora' : s < 3600 ? `há ${Math.round(s / 60)} min` : s < 86400 ? `há ${Math.round(s / 3600)} h` : `há ${Math.round(s / 86400)} d`;
+}
+
+// ---------- painel ----------
+function cardImp(p, c, lim) {
+  const d = p.dados || {}, ts = toners(d);
+  const barras = ts.map(s => `<div class="tn ${nivelPct(s.pct, lim)}"><div class="barra"><i style="width:${s.pct ?? 0}%;background:${COR[s.cor] || '#9aa3af'}"></i></div><span class="num">${s.pct === null ? '—' : Math.round(s.pct) + '%'}</span></div>`).join('');
+  return `<button class="imp ${c.nivel}" data-id="${p.id}">
+    <div class="l1"><div style="min-width:0"><div class="nome">${esc(nomeDe(p))}</div><div class="sub">${esc([modeloDe(p), p.setor].filter(Boolean).join(' · '))}</div></div>${c.tag ? `<span class="tag ${c.nivel}">${esc(c.tag)}</span>` : ''}</div>
+    ${ts.length ? `<div class="toners ${ts.length === 1 ? 'um' : ''}">${barras}</div>` : ''}
+  </button>`;
+}
+function telaPainel() {
+  const e = estado; if (!e) return;
+  const lim = e.limites;
+  const lista = e.impressoras.map(p => ({ p, c: classificar(p, lim) }))
+    .sort((a, b) => a.c.peso - b.c.peso || (minToner(a.p.dados) ?? 101) - (minToner(b.p.dados) ?? 101) || nomeDe(a.p).localeCompare(nomeDe(b.p)));
+  const conta = n => lista.filter(x => x.c.nivel === n).length;
+  const off = lista.filter(x => x.c.nivel === 'off'), atencao = lista.filter(x => !['ok', 'off'].includes(x.c.nivel)), ok = lista.filter(x => x.c.nivel === 'ok');
+  $('#app').innerHTML = `
+    <header><div><h1>Impressoras</h1><div class="hora">${lista.length} no total · agente ${esc(tempo(e.agente?.visto_em))}</div></div><button class="icone" id="cfg" aria-label="Opções">⚙️</button></header>
+    <div class="resumo">
+      <div class="res crit"><b class="num">${conta('crit')}</b><span>crítico</span></div>
+      <div class="res erro"><b class="num">${conta('erro')}</b><span>com erro</span></div>
+      <div class="res baixo"><b class="num">${conta('baixo')}</b><span>baixo</span></div>
+      <div class="res of"><b class="num">${conta('off')}</b><span>offline</span></div>
+    </div>
+    ${off.length ? `<div class="off"><b>⚠ Sem comunicação · ${off.length}</b>${off.map(x => `<button data-id="${x.p.id}">${esc(nomeDe(x.p))} <span>${esc([x.p.setor, x.p.ip].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>` : ''}
+    ${atencao.length ? `<h2>Precisa de atenção · ${atencao.length}</h2><div class="lista">${atencao.map(x => cardImp(x.p, x.c, lim)).join('')}</div>` : ''}
+    ${ok.length ? `<h2>Em ordem · ${ok.length}</h2><div class="lista">${ok.map(x => cardImp(x.p, x.c, lim)).join('')}</div>` : ''}
+    ${!lista.length ? '<p class="vazio">Nenhuma impressora cadastrada.</p>' : ''}`;
+  $('#cfg').onclick = telaOpcoes;
+  if (abertaId) detalhes(abertaId);
+}
+function linhaSup(s, lim, toner) {
+  const res = ehResiduo(s), cil = ehCilindro(s);
+  const c = res ? cheio(s) : null;
+  const val = s.pct === null ? (s.estado === 'ok' ? 'ok' : '—') : res ? c + '% cheio' : Math.round(s.pct) + '%';
+  const w = res ? (c ?? 0) : (s.pct ?? 0);
+  const n = toner ? nivelPct(s.pct, lim) : res ? (c >= 90 ? 'baixo' : '') : cil ? '' : (nivelPct(s.pct, lim) ? 'baixo' : '');
+  const cor = toner ? (COR[s.cor] || '#9aa3af') : n ? 'var(--baixo)' : '#6b7a90';
+  return `<div class="linha"><span class="rot">${esc(toner ? (ROT[s.cor] || PT.nome(s.nome)) : PT.nome(s.nome))}</span><div class="barra"><i style="width:${w}%;background:${cor}"></i></div><b class="num" style="${n === 'crit' ? 'color:var(--crit)' : n ? 'color:var(--baixo)' : ''}">${val}</b></div>`;
+}
+function detalhes(id) {
+  const p = estado?.impressoras.find(x => x.id === id); if (!p) return fechar();
+  abertaId = id;
+  const lim = estado.limites, d = p.dados || {}, k = d.contadores || {};
+  const reais = [...errosReais(d), ...avisosReais(d).map(PT.aviso)];
+  const info = [...(d.erros || []).filter(x => !errosReais(d).includes(x) && !['Pouco toner', 'Sem toner'].includes(x)), ...(d.avisos || []).filter(PT.informativo).map(PT.aviso)];
+  const prev = Object.entries(p.previsao || {}).filter(([, v]) => v.dias <= 30).map(([n, v]) => `${PT.nome(n)}: ~${v.dias} dia${v.dias === 1 ? '' : 's'}`);
+  const cont = [['Total', k.total], ['P&B', k.a4_pb], ['Cor', k.a4_cor], ['A3', (k.a3_pb || 0) + (k.a3_cor || 0) || null]].filter(x => x[1] != null);
+  $('#folha').innerHTML = `<div class="pegador"></div>
+    <div><h3>${esc(nomeDe(p))}</h3><div class="sub" style="color:var(--mut);font-size:13px">${esc([modeloDe(p), p.setor, p.ip].filter(Boolean).join(' · '))}</div></div>
+    ${!p.online ? `<div class="msgs"><div>Sem comunicação. ${p.visto_online_em ? 'Última resposta ' + esc(tempo(p.visto_online_em)) + '.' : 'Nunca respondeu.'}</div></div>` : ''}
+    ${reais.length ? `<div><h4>Alertas</h4><div class="msgs">${reais.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
+    ${toners(d).length ? `<div><h4>Toner</h4>${toners(d).map(s => linhaSup(s, lim, true)).join('')}${prev.length ? `<div style="color:var(--mut);font-size:12px;margin-top:4px">Acaba em: ${esc(prev.join(' · '))}</div>` : ''}</div>` : ''}
+    ${pecas(d).length ? `<div><h4>Peças</h4>${pecas(d).map(s => linhaSup(s, lim, false)).join('')}</div>` : ''}
+    ${info.length ? `<div><h4>Informativos</h4><div class="msgs neutro">${info.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
+    ${cont.length ? `<div><h4>Contadores</h4><div class="info num">${cont.map(x => `<span>${x[0]}</span><span>${fmt(x[1])}</span>`).join('')}</div></div>` : ''}
+    <div><h4>Equipamento</h4><div class="info"><span>Patrimônio</span><span>${esc(p.patrimonio || '—')}</span><span>Serial</span><span>${esc(d.serial || '—')}</span><span>Leitura</span><span>${esc(tempo(p.atualizado_em))}</span></div></div>
+    <button class="sec" onclick="fechar()">Fechar</button>`;
+  $('#fundo').classList.add('on');
+}
+function fechar() { abertaId = null; $('#fundo').classList.remove('on'); }
+$('#fundo').addEventListener('click', e => { if (e.target.id === 'fundo') fechar(); });
+
+// ---------- estoque ----------
+const ehAdmin = () => eu?.perfil === 'admin';
+function telaEstoque() {
+  if (!estoque) { $('#app').innerHTML = '<p class="vazio">Carregando estoque…</p>'; return; }
+  const b = buscaEst.toLowerCase();
+  const itens = estoque.itens.filter(i => (filtroEst === 'todos' || (filtroEst === 'pouco' ? i.saldo <= i.minimo : i.tipo === filtroEst))
+    && (!b || [i.descricao, i.codigo, i.compativel].some(x => (x || '').toLowerCase().includes(b))));
+  const pouco = estoque.itens.filter(i => i.saldo <= i.minimo).length;
+  const tipos = [...new Set(estoque.itens.map(i => i.tipo))];
+  const NOME_TIPO = { toner: 'Toner', cilindro: 'Cilindro', residuo: 'Resíduo', fusor: 'Fusor', kit: 'Kit', outro: 'Outros' };
+  $('#app').innerHTML = `
+    <header><div><h1>Estoque</h1><div class="hora">${estoque.itens.length} itens${pouco ? ` · <span style="color:var(--baixo)">${pouco} no mínimo ou abaixo</span>` : ''}</div></div><button class="icone" id="cfg" aria-label="Opções">⚙️</button></header>
+    <input class="busca" id="busca" placeholder="Buscar código, descrição ou modelo" value="${esc(buscaEst)}">
+    <div class="filtros">${[['todos', 'Todos'], ['pouco', 'Acabando'], ...tipos.map(t => [t, NOME_TIPO[t] || t])].map(([k, t]) => `<button data-f="${k}" class="${filtroEst === k ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
+    <div class="lista">${itens.map(i => `<div class="item ${i.saldo <= i.minimo ? 'pouco' : ''}" data-item="${i.id}">
+        <div class="d">${esc(i.descricao)}</div><div class="c">${esc([i.codigo, i.minimo ? 'mínimo ' + i.minimo : ''].filter(Boolean).join(' · '))}</div>
+        <div class="s">${ehAdmin() ? `<button class="mais" data-mov="-1" aria-label="Saída">−</button>` : ''}<b class="num">${i.saldo}</b>${ehAdmin() ? `<button class="mais" data-mov="1" aria-label="Entrada">+</button>` : ''}</div>
+      </div>`).join('') || '<p class="vazio">Nada encontrado.</p>'}</div>
+    ${!ehAdmin() ? '<p class="vazio" style="padding:14px">Seu usuário só pode ver o estoque.</p>' : '<p class="vazio" style="padding:14px;font-size:12px">Nota fiscal, cadastro e relatórios ficam no admin, pelo computador.</p>'}`;
+  $('#cfg').onclick = telaOpcoes;
+  const busca = $('#busca');
+  busca.oninput = () => { buscaEst = busca.value; const pos = busca.selectionStart; telaEstoque(); const nb = $('#busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
+  document.querySelectorAll('[data-f]').forEach(x => x.onclick = () => { filtroEst = x.dataset.f; telaEstoque(); });
+  document.querySelectorAll('[data-mov]').forEach(x => x.onclick = () => movimentar(Number(x.closest('[data-item]').dataset.item), Number(x.dataset.mov)));
+}
+function movimentar(itemId, sinal) {
+  const it = estoque.itens.find(i => i.id === itemId); if (!it) return;
+  let qtd = 1, entrada = sinal > 0;
+  const desenhar = () => {
+    $('#folha').innerHTML = `<div class="pegador"></div>
+      <div><h3>${esc(it.descricao)}</h3><div style="color:var(--mut);font-size:13px">Saldo agora: <b style="color:var(--txt)">${it.saldo}</b> · depois: <b style="color:var(--txt)">${it.saldo + (entrada ? qtd : -qtd)}</b></div></div>
+      <div class="tipos"><button data-t="1" class="${entrada ? 'on' : ''}">➕ Entrada</button><button data-t="0" class="${entrada ? '' : 'on'}">➖ Saída</button></div>
+      <div class="passo"><button data-q="-1">−</button><b class="num">${qtd}</b><button data-q="1">+</button></div>
+      <button class="pri" id="confirma">${entrada ? 'Dar entrada' : 'Dar saída'} de ${qtd}</button>
+      <button class="sec" onclick="fechar()">Cancelar</button>`;
+    document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { entrada = b.dataset.t === '1'; desenhar(); });
+    document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { qtd = Math.max(1, qtd + Number(b.dataset.q)); desenhar(); });
+    $('#confirma').onclick = async () => {
+      $('#confirma').disabled = true;
+      try {
+        await api('POST', '/api/admin/estoque', { acao: 'ajuste', item_id: itemId, qtd: entrada ? qtd : -qtd, obs: entrada ? 'entrada pelo celular' : 'saída pelo celular' });
+        fechar(); aviso(`${entrada ? 'Entrada' : 'Saída'} de ${qtd} registrada.`); await carregarEstoque();
+      } catch (err) { if (err.message !== 'sessao') { aviso(err.message, true); $('#confirma').disabled = false; } }
+    };
+  };
+  abertaId = null; desenhar(); $('#fundo').classList.add('on');
+}
+
+// ---------- opções ----------
+function telaOpcoes() {
+  const notif = APP && APP.notificacoesAtivas ? APP.notificacoesAtivas() : null;
+  $('#folha').innerHTML = `<div class="pegador"></div>
+    <div><h3>${esc(eu?.nome || '')}</h3><div style="color:var(--mut);font-size:13px">${eu?.perfil === 'admin' ? 'Admin' : 'Só painel'}${APP && APP.servidor ? ' · ' + esc(APP.servidor()) : ''}</div></div>
+    ${notif !== null ? `<div class="opcao" id="notif"><div><b>Notificações</b><div style="color:var(--mut);font-size:12px">Toner crítico, fila travada, peça acabando e impressora sem comunicação, na hora em que o agente lê.</div></div><span class="chave ${notif ? 'on' : ''}"></span></div>` : ''}
+    ${APP && APP.trocarServidor ? '<button class="sec" id="trocar">Trocar servidor ou usuário</button>' : '<button class="sec" id="sair">Sair</button>'}
+    <button class="sec" onclick="fechar()">Fechar</button>`;
+  const n = $('#notif');
+  if (n) n.onclick = () => { const on = !n.querySelector('.chave').classList.contains('on'); n.querySelector('.chave').classList.toggle('on', on); APP.ativarNotificacoes(on, sessao); if (!on) aviso('Notificações desligadas neste celular.'); };
+  const t = $('#trocar'); if (t) t.onclick = async () => { try { await api('DELETE', '/api/admin/login'); } catch {} APP.trocarServidor(); };
+  const s = $('#sair'); if (s) s.onclick = async () => { try { await api('DELETE', '/api/admin/login'); } catch {} fechar(); telaLogin('Você saiu.'); };
+  abertaId = null; $('#fundo').classList.add('on');
+}
+
+// o app chama quando terminou de ligar/desligar as notificações
+window.notificacoesMudaram = on => { const c = document.querySelector('#notif .chave'); if (c) c.classList.toggle('on', on); if (on) aviso('Notificações ligadas: este celular vai receber os alertas.'); };
+// botão voltar do Android: fecha a janela aberta e volta para o painel antes de sair do app
+window.voltar = () => {
+  if ($('#fundo').classList.contains('on')) { fechar(); return true; }
+  if (aba !== 'painel') { document.querySelector('nav button[data-aba=painel]').click(); return true; }
+  return false;
+};
+
+// ---------- navegação e carga ----------
+document.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && aba === 'painel') detalhes(Number(b.dataset.id)); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  aba = b.dataset.aba; fechar();
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  window.scrollTo(0, 0);
+  if (aba === 'estoque') { telaEstoque(); carregarEstoque(); } else telaPainel();
+});
+async function carregarPainel() { try { estado = await api('GET', '/api/state'); if (aba === 'painel') telaPainel(); } catch (err) { if (err.message !== 'sessao' && !estado) $('#app').innerHTML = `<p class="vazio">${esc(err.message)}</p>`; } }
+async function carregarEstoque() { try { estoque = await api('GET', '/api/admin/estoque'); if (aba === 'estoque' && !$('#fundo').classList.contains('on')) telaEstoque(); } catch (err) { if (err.message !== 'sessao') aviso(err.message, true); } }
+async function iniciar() {
+  if (!sessao) return telaLogin();
+  try { eu = await api('GET', '/api/admin/login'); } catch (err) { if (err.message !== 'sessao') $('#app').innerHTML = `<p class="vazio">Sem conexão com o servidor.<br><br><button class="sec" onclick="iniciar()">Tentar de novo</button></p>`; return; }
+  $('#nav').hidden = false;
+  if (APP && APP.logado) APP.logado(sessao, eu.perfil);   // o app guarda o login para as notificações
+  await carregarPainel();
+}
+// atualiza sozinho enquanto a tela está aberta
+setInterval(() => { if (document.visibilityState === 'visible' && sessao && eu) { carregarPainel(); if (aba === 'estoque') carregarEstoque(); } }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sessao && eu) carregarPainel(); });
+iniciar();
+</script>
+</body>
+</html>

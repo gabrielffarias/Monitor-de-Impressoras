@@ -101,6 +101,7 @@
   .vazio { color: var(--mut); padding: 3em 0; text-align: center; font-size: 1.1em; }
   .chave { max-width: 26em; margin: 18vh auto; display: grid; gap: .8em; text-align: center; }
   .chave input { padding: .8em; border-radius: .5em; border: 1px solid var(--line); background: var(--card); color: var(--txt); font-size: 1em; }
+  .chave a { font-size: .9em; }
   .chave button { padding: .8em; border-radius: .5em; border: 0; background: #2563eb; color: #fff; font-weight: 700; font-size: 1em; }
 </style>
 </head>
@@ -126,17 +127,34 @@ let chave = lerChave();
 // Dentro do admin (aba Painel) usa o login do admin em vez da chave da TV
 const EMBED = new URLSearchParams(location.search).has('embed');
 let sessao = null; try { sessao = localStorage.getItem('sessao'); } catch {}
-const usaSessao = EMBED && !!sessao;
+// Dentro do admin sempre usa o login; fora, usa o login se não houver chave (TV entra com um usuário "Só painel")
+const usaSessao = () => !!sessao && (EMBED || !chave);
 if (EMBED) document.documentElement.classList.add('embed');
 // Demonstração com dados inventados (?demo ou endereço com "demo"): não precisa de chave nem de banco
 const DEMO = new URLSearchParams(location.search).has('demo') || /demo/i.test(location.hostname);
 const carregarDemo = () => window.estadoDemo ? Promise.resolve() : new Promise(ok => { const s = document.createElement('script'); s.src = '/demo.js'; s.onload = ok; document.head.appendChild(s); });
 let ultimo = null, erroRede = false, aberta = null, buscadoEm = null;
 
-function telaChave(msg) {
-  $app.innerHTML = `<form class="chave"><h1>🖨️ Impressoras</h1><p style="color:var(--mut)">${esc(msg || 'Digite a chave do painel')}</p>
-    <input name="k" placeholder="chave" autofocus><button>Entrar</button></form>`;
-  $app.querySelector('form').onsubmit = e => { e.preventDefault(); chave = e.target.k.value.trim(); try { localStorage.setItem('chave', chave); } catch {} carregar(); };
+function telaChave(msg, modoChave) {
+  // Entrada da TV: usuário e senha (crie um usuário "Só painel" no admin). A chave antiga continua valendo.
+  $app.innerHTML = modoChave
+    ? `<form class="chave"><h1>🖨️ Impressoras</h1><p style="color:var(--mut)">${esc(msg || 'Digite a chave do painel')}</p>
+        <input name="k" placeholder="chave" autofocus><button>Entrar</button><a href="#" id="alt" style="color:var(--mut)">Entrar com usuário e senha</a></form>`
+    : `<form class="chave"><h1>🖨️ Impressoras</h1><p style="color:var(--mut)">${esc(msg || 'Entre com seu usuário')}</p>
+        <input name="u" placeholder="usuário" autocomplete="username" autocapitalize="off" autofocus><input name="s" type="password" placeholder="senha" autocomplete="current-password">
+        <button>Entrar</button><a href="#" id="alt" style="color:var(--mut)">Tenho uma chave do painel</a></form>`;
+  $app.querySelector('#alt').onclick = e => { e.preventDefault(); telaChave('', !modoChave); };
+  $app.querySelector('form').onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    if (modoChave) { chave = f.k.value.trim(); try { localStorage.setItem('chave', chave); } catch {} return carregar(); }
+    try {
+      const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: f.u.value, senha: f.s.value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return telaChave(j.erro || 'Não consegui entrar');
+      sessao = j.token; try { localStorage.setItem('sessao', sessao); } catch {}
+      carregar();
+    } catch { telaChave('Sem conexão. Tente de novo.'); }
+  };
 }
 
 const toners = d => (d?.suprimentos || []).filter(s => s.tipo === 'toner');
@@ -335,12 +353,13 @@ function render() {
 
 async function carregar() {
   if (DEMO) { await carregarDemo(); ultimo = window.estadoDemo(); buscadoEm = new Date(); return render(); }
-  if (!chave && !usaSessao) return telaChave();
+  if (!chave && !usaSessao()) return telaChave();
   if (ultimo && !situacaoJanela(ultimo.janela).dentro) return render();
   try {
-    const r = await fetch('/api/state', { headers: usaSessao ? { 'x-sessao': sessao } : { 'x-chave': chave }, cache: 'no-store' });
-    if (r.status === 401 && usaSessao) { (window.top || window).location.href = '/admin'; return; }
-    if (r.status === 401) { try { localStorage.removeItem('chave'); } catch {} chave = null; return telaChave('Chave inválida. Digite de novo.'); }
+    const r = await fetch('/api/state', { headers: usaSessao() ? { 'x-sessao': sessao } : { 'x-chave': chave }, cache: 'no-store' });
+    if (r.status === 401 && EMBED) { (window.top || window).location.href = '/admin'; return; }
+    if (r.status === 401 && usaSessao()) { try { localStorage.removeItem('sessao'); } catch {} sessao = null; return telaChave('Sua sessão expirou. Entre de novo.'); }
+    if (r.status === 401) { try { localStorage.removeItem('chave'); } catch {} chave = null; return telaChave('A chave do painel mudou. Entre com usuário e senha.'); }
     if (!r.ok) throw new Error(r.status);
     ultimo = await r.json(); erroRede = false; buscadoEm = new Date();
   } catch { erroRede = true; }

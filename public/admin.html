@@ -22,7 +22,7 @@
   .box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
   .box h2 { font-size: 15px; margin-bottom: 10px; }
   form.linha { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; }
-  form.linha.u { grid-template-columns: 1fr 1fr auto; }
+  form.linha.u { grid-template-columns: 1fr 1fr 160px auto; }
   form.linha.imp { grid-template-columns: 1.6fr 1fr 1fr 1fr auto; }
   @media (max-width: 760px) { form.linha, form.linha.u, form.linha.imp { grid-template-columns: 1fr; } }
   select { background: #0b1017; border: 1px solid var(--line); color: var(--txt); border-radius: 7px; padding: 8px 10px; font: inherit; }
@@ -165,12 +165,14 @@ function abaImpressoras() {
 }
 
 // ---------- Usuários ----------
+const PERFIS = [['admin', 'Admin'], ['painel', 'Só painel']];
 function abaUsuarios() {
   const linhas = usuarios.map(u => trocando === u.id ? `
     <tr data-id="${u.id}"><td>${esc(u.nome)}</td>
-      <td colspan="2"><div style="display:flex;gap:8px"><input type="password" name="nova" placeholder="nova senha (mín. 6)" autocomplete="new-password">
+      <td colspan="3"><div style="display:flex;gap:8px"><input type="password" name="nova" placeholder="nova senha (mín. 6)" autocomplete="new-password">
       <button class="pri peq" data-a="salvarSenha">Salvar</button><button class="peq" data-a="cancelarSenha">Cancelar</button></div></td></tr>` : `
     <tr data-id="${u.id}"><td>${esc(u.nome)}${u.id === eu.id ? '<span class="eu">você</span>' : ''}</td>
+      <td>${u.id === eu.id ? 'Admin' : `<select data-perfil>${PERFIS.map(([k, t]) => `<option value="${k}" ${u.perfil === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
       <td class="mut">${new Date(u.criado_em).toLocaleDateString('pt-BR')}</td>
       <td style="white-space:nowrap;text-align:right"><button class="peq" data-a="trocarSenha">Trocar senha</button>
       ${u.id === eu.id ? '' : '<button class="peq perigo" data-a="removerUsuario">Remover</button>'}</td></tr>`).join('');
@@ -179,12 +181,13 @@ function abaUsuarios() {
       <form class="linha u" id="fUsu">
         <label>Usuário<input name="nome" placeholder="ex.: maria" autocomplete="off" required></label>
         <label>Senha (mín. 6 caracteres)<input type="password" name="senha" autocomplete="new-password" required></label>
+        <label>Perfil<select name="perfil">${PERFIS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         <button class="pri">Adicionar</button>
       </form>
-      <p class="mut" style="margin-top:8px">Quem tem usuário pode cadastrar impressoras, pessoas e trocar a chave da TV.</p>
+      <p class="mut" style="margin-top:8px"><b>Admin</b> mexe em tudo. <b>Só painel</b> entra no painel e no app do celular e vê o estoque, mas não muda nada: use para a TV (ex.: usuário "tv") e para quem só acompanha.</p>
     </div>
     <div class="box"><h2>Pessoas com acesso · ${usuarios.length}</h2>
-      <div class="tabela"><table><thead><tr><th>Usuário</th><th>Criado em</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+      <div class="tabela"><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Criado em</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
     </div>`;
 }
 
@@ -239,7 +242,7 @@ function abaPainel() {
   const link = chaveTV ? `${location.origin}/?k=${encodeURIComponent(chaveTV)}` : '';
   return blocoEdificios() + blocoMonitoramento() + `
     <div class="box grid2"><h2>Chave do painel da TV</h2>
-      <p class="mut">É o que a TV (ou quem só vai olhar) precisa para abrir o painel.</p>
+      <p class="mut">Jeito antigo de abrir o painel sem login. O melhor agora é criar um usuário <b>Só painel</b> (aba Usuários) e entrar com ele na TV e no celular. A chave continua funcionando para quem já usa o link.</p>
       <div class="chaveAtual">${esc(chaveTV || '—')}</div>
       ${link ? `<p class="mut">Link direto (já entra com a chave): <a href="${esc(link)}" target="_blank">${esc(link)}</a></p>` : ''}
     </div>
@@ -281,9 +284,14 @@ function ligar() {
   const fUsu = document.getElementById('fUsu');
   if (fUsu) fUsu.onsubmit = async e => {
     e.preventDefault(); const f = e.target;
-    try { await api('POST', '/api/admin/usuarios', { nome: f.nome.value, senha: f.senha.value }); aviso(`Usuário ${f.nome.value} criado.`); await carregarAba(); }
+    try { await api('POST', '/api/admin/usuarios', { nome: f.nome.value, senha: f.senha.value, perfil: f.perfil.value }); aviso(`Usuário ${f.nome.value} criado.`); await carregarAba(); }
     catch (err) { if (err.message !== 'sessao') aviso(err.message, 'erro'); }
   };
+  document.querySelectorAll('select[data-perfil]').forEach(sel => sel.onchange = async () => {
+    const id = Number(sel.closest('tr').dataset.id);
+    try { await api('PATCH', `/api/admin/usuarios?id=${id}`, { perfil: sel.value }); aviso('Perfil alterado.'); await carregarAba(); }
+    catch (err) { if (err.message !== 'sessao') { aviso(err.message, 'erro'); await carregarAba(); } }
+  });
   const fChave = document.getElementById('fChave');
   if (fChave) {
     const salvar = async corpo => {
@@ -364,7 +372,16 @@ async function carregarAba() {
 }
 async function iniciar() {
   if (!token) return telaLogin();
-  try { eu = await api('GET', '/api/admin/login'); tela(); await carregarAba(); }
+  try {
+    eu = await api('GET', '/api/admin/login');
+    if (eu.perfil !== 'admin') {   // usuário "Só painel" (ex.: TV): aqui não tem nada para ele
+      $app.innerHTML = `<div class="login"><h1>⚙️ Admin</h1><p class="mut">O usuário <b>${esc(eu.nome)}</b> é só de painel.</p>
+        <a href="/"><button class="pri" style="width:100%">Abrir o painel</button></a><button id="outro">Entrar com outro usuário</button></div>`;
+      document.getElementById('outro').onclick = async () => { try { await api('DELETE', '/api/admin/login'); } catch {} telaLogin(); };
+      return;
+    }
+    tela(); await carregarAba();
+  }
   catch (e) { if (e.message !== 'sessao') { telaLogin(e.message); } }
 }
 iniciar();

@@ -10,7 +10,7 @@ export default rota(async (req, res) => {
   if (!id) return json(res, 400, { erro: 'falta ?id=' });
   if (req.method === 'POST') {
     const eu = await usuarioDe(req);
-    if (!eu) return json(res, 401, { erro: 'entre no admin para anotar' });
+    if (eu?.perfil !== 'admin') return json(res, 401, { erro: 'entre no admin para anotar' });
     const b = await lerCorpo(req);
     const texto = String(b.texto || '').trim();
     if (!texto) return json(res, 400, { erro: 'escreva a anotação' });
@@ -24,5 +24,5 @@ export default rota(async (req, res) => {
                           WHERE m.printer_id = $1 AND m.origem = 'troca' AND m.situacao <> 'ignorado' ORDER BY m.criado_em DESC LIMIT 100`, [id]);
   const eventos = await q(`SELECT * FROM eventos WHERE printer_id = $1 ORDER BY criado_em DESC LIMIT 200`, [id]);
   const prev = p.dados ? (await previsoes([p]))[id] || {} : {};
-  json(res, 200, { impressora: p, previsao: prev, trocas, eventos, limites: { critico: LIMITE_CRITICO, baixo: LIMITE_BAIXO }, admin: !!(await usuarioDe(req)) });
+  json(res, 200, { impressora: p, previsao: prev, trocas, eventos, limites: { critico: LIMITE_CRITICO, baixo: LIMITE_BAIXO }, admin: (await usuarioDe(req))?.perfil === 'admin' });
 });
