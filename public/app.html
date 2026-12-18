@@ -106,6 +106,7 @@
   .vazio { color: var(--mut); text-align: center; padding: 40px 10px; }
   .aviso { position: fixed; left: 14px; right: 14px; bottom: calc(var(--base) + 80px); background: #0f2a1b; color: #8ff0b8; border-radius: 10px; padding: 11px 13px; z-index: 20; display: none; }
   .aviso.on { display: block; } .aviso.erro { background: #3a1214; color: #ffb4b6; }
+  .quando { display: block; font-size: .82em; opacity: .75; margin-top: .15em; }
 </style>
 </head>
 <body>
@@ -121,6 +122,20 @@
 // Painel para o celular (e para o app Android): só ver as impressoras e mexer rápido no estoque.
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Há quanto tempo um erro/aviso está na impressora ("desde 12:05 · há 1h30")
+function duracao(iso) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (min < 60) return `${min} min`;
+  if (min < 1440) return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
+  const d = Math.floor(min / 1440); return `${d} dia${d > 1 ? 's' : ''}`;
+}
+function desdeTxt(d, msg) {
+  const iso = d?.desde?.[msg]; if (!iso) return '';
+  const t = new Date(iso), hoje = new Date().toDateString() === t.toDateString();
+  const hora = t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `desde ${hoje ? hora : t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + hora} · há ${duracao(iso)}`;
+}
+const msgComHora = (d, raw, texto) => { const q = desdeTxt(d, raw); return `<div>${esc(texto)}${q ? `<span class="quando">${esc(q)}</span>` : ''}</div>`; };
 const fmt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR');
 const COR = { preto: 'var(--k)', ciano: 'var(--c)', magenta: 'var(--m)', amarelo: 'var(--y)' };
 const ROT = { preto: 'Preto', ciano: 'Ciano', magenta: 'Magenta', amarelo: 'Amarelo' };
@@ -171,9 +186,9 @@ const pecasBaixas = (d, lim) => pecas(d).filter(s => s.pct !== null && !ehCilind
 function classificar(p, lim) {
   if (!p.online) return { nivel: 'off', peso: 0 };
   const d = p.dados || {}, min = minToner(d), eg = errosReais(d), pb = pecasBaixas(d, lim);
-  if ((d.avisos || []).some(PT.filaTravada)) return { nivel: 'crit', peso: 1, tag: 'Fila travada' };
+  if ((d.avisos || []).some(PT.filaTravada)) { const f = d.avisos.find(PT.filaTravada); return { nivel: 'crit', peso: 1, tag: 'Fila travada' + (d.desde?.[f] ? ' · ' + duracao(d.desde[f]) : '') }; }
   if (min !== null && min <= lim.critico) return { nivel: 'crit', peso: 1, tag: 'Crítico' };
-  if (eg.length) return { nivel: 'erro', peso: 2, tag: eg[0] };
+  if (eg.length) return { nivel: 'erro', peso: 2, tag: eg[0] + (d.desde?.[eg[0]] ? ' · ' + duracao(d.desde[eg[0]]) : '') };
   if (min !== null && min <= lim.baixo) return { nivel: 'baixo', peso: 3, tag: 'Toner baixo' };
   if (pb.length) return { nivel: 'baixo', peso: 4, tag: ehResiduo(pb[0]) ? 'Resíduo cheio' : PT.nome(pb[0].nome) };
   return { nivel: 'ok', peso: 9 };
@@ -231,17 +246,18 @@ function detalhes(id) {
   const p = estado?.impressoras.find(x => x.id === id); if (!p) return fechar();
   abertaId = id;
   const lim = estado.limites, d = p.dados || {}, k = d.contadores || {};
-  const reais = [...errosReais(d), ...avisosReais(d).map(PT.aviso)];
-  const info = [...(d.erros || []).filter(x => !errosReais(d).includes(x) && !['Pouco toner', 'Sem toner'].includes(x)), ...(d.avisos || []).filter(PT.informativo).map(PT.aviso)];
+  // [mensagem original, texto em português]: a original é a chave do horário em que apareceu
+  const reais = [...errosReais(d).map(m => [m, m]), ...avisosReais(d).map(m => [m, PT.aviso(m)])];
+  const info = [...(d.erros || []).filter(x => !errosReais(d).includes(x) && !['Pouco toner', 'Sem toner'].includes(x)).map(m => [m, m]), ...(d.avisos || []).filter(PT.informativo).map(m => [m, PT.aviso(m)])];
   const prev = Object.entries(p.previsao || {}).filter(([, v]) => v.dias <= 30).map(([n, v]) => `${PT.nome(n)}: ~${v.dias} dia${v.dias === 1 ? '' : 's'}`);
   const cont = [['Total', k.total], ['P&B', k.a4_pb], ['Cor', k.a4_cor], ['A3', (k.a3_pb || 0) + (k.a3_cor || 0) || null]].filter(x => x[1] != null);
   $('#folha').innerHTML = `<div class="pegador"></div>
     <div><h3>${esc(nomeDe(p))}</h3><div class="sub" style="color:var(--mut);font-size:13px">${esc([modeloDe(p), p.setor, p.ip].filter(Boolean).join(' · '))}</div></div>
     ${!p.online ? `<div class="msgs"><div>Sem comunicação. ${p.visto_online_em ? 'Última resposta ' + esc(tempo(p.visto_online_em)) + '.' : 'Nunca respondeu.'}</div></div>` : ''}
-    ${reais.length ? `<div><h4>Alertas</h4><div class="msgs">${reais.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
+    ${reais.length ? `<div><h4>Alertas</h4><div class="msgs">${reais.map(([r, t]) => msgComHora(d, r, t)).join('')}</div></div>` : ''}
     ${toners(d).length ? `<div><h4>Toner</h4>${toners(d).map(s => linhaSup(s, lim, true)).join('')}${prev.length ? `<div style="color:var(--mut);font-size:12px;margin-top:4px">Acaba em: ${esc(prev.join(' · '))}</div>` : ''}</div>` : ''}
     ${pecas(d).length ? `<div><h4>Peças</h4>${pecas(d).map(s => linhaSup(s, lim, false)).join('')}</div>` : ''}
-    ${info.length ? `<div><h4>Informativos</h4><div class="msgs neutro">${info.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
+    ${info.length ? `<div><h4>Informativos</h4><div class="msgs neutro">${info.map(([r, t]) => msgComHora(d, r, t)).join('')}</div></div>` : ''}
     ${cont.length ? `<div><h4>Contadores</h4><div class="info num">${cont.map(x => `<span>${x[0]}</span><span>${fmt(x[1])}</span>`).join('')}</div></div>` : ''}
     <div><h4>Equipamento</h4><div class="info"><span>Patrimônio</span><span>${esc(p.patrimonio || '—')}</span><span>Serial</span><span>${esc(d.serial || '—')}</span><span>Leitura</span><span>${esc(tempo(p.atualizado_em))}</span></div></div>
     <button class="sec" onclick="fechar()">Fechar</button>`;

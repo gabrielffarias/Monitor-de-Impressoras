@@ -60,6 +60,9 @@ export default rota(async (req, res) => {
     if (!p) continue; // removida no painel enquanto o agente lia
     if (r.online) {
       const d = normalizar(r);
+      // quando cada erro/aviso apareceu: guarda o primeiro horário enquanto a mensagem continuar na impressora
+      const desdeAntes = antes.get(p.id)?.desde || {}, agoraIso = new Date().toISOString();
+      d.desde = Object.fromEntries([...(d.erros || []), ...(d.avisos || [])].map(m => [m, desdeAntes[m] || agoraIso]));
       const nome = p.apelido || d.nome || p.ip;
       p.modelo_id = p.modelo_id || modelos.get(d.modelo) || null; // escolhido no admin ou o que a impressora informa
 

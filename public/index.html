@@ -103,6 +103,7 @@
   .chave input { padding: .8em; border-radius: .5em; border: 1px solid var(--line); background: var(--card); color: var(--txt); font-size: 1em; }
   .chave a { font-size: .9em; }
   .chave button { padding: .8em; border-radius: .5em; border: 0; background: #2563eb; color: #fff; font-weight: 700; font-size: 1em; }
+  .quando { display: block; font-size: .82em; opacity: .75; margin-top: .15em; }
 </style>
 </head>
 <body>
@@ -114,6 +115,20 @@ const COR = { preto: 'var(--k)', ciano: 'var(--c)', magenta: 'var(--m)', amarelo
 const ROTULO = { preto: 'Preto', ciano: 'Ciano', magenta: 'Magenta', amarelo: 'Amarelo' };
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Há quanto tempo um erro/aviso está na impressora ("desde 12:05 · há 1h30")
+function duracao(iso) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (min < 60) return `${min} min`;
+  if (min < 1440) return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
+  const d = Math.floor(min / 1440); return `${d} dia${d > 1 ? 's' : ''}`;
+}
+function desdeTxt(d, msg) {
+  const iso = d?.desde?.[msg]; if (!iso) return '';
+  const t = new Date(iso), hoje = new Date().toDateString() === t.toDateString();
+  const hora = t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `desde ${hoje ? hora : t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + hora} · há ${duracao(iso)}`;
+}
+const msgComHora = (d, raw, texto) => { const q = desdeTxt(d, raw); return `<div>${esc(texto)}${q ? `<span class="quando">${esc(q)}</span>` : ''}</div>`; };
 const fmt = n => (n === null || n === undefined) ? '—' : Number(n).toLocaleString('pt-BR');
 // Erros do status da impressora que não são com a gente (papel, bandeja) ou que são genéricos
 const ERRO_IGNORA = ['Pouco toner', 'Sem toner', 'Pouco papel', 'Sem papel', 'Bandeja vazia', 'Bandeja ausente', 'Bandeja de saída ausente', 'Saída quase cheia', 'Saída cheia'];
@@ -179,9 +194,9 @@ function classificar(p, lim) {
   if (!p.online) return { nivel: 'off', peso: 0, tag: 'Offline' };
   const d = p.dados, min = minToner(d), eg = errosReais(d), pb = pecasBaixas(d, lim);
   // trabalho preso na fila esperando recurso: a impressora para de imprimir
-  if ((d?.avisos || []).some(PT.filaTravada)) return { nivel: 'crit', peso: 1, tag: 'Fila travada' };
+  if ((d?.avisos || []).some(PT.filaTravada)) { const f = d.avisos.find(PT.filaTravada); return { nivel: 'crit', peso: 1, tag: 'Fila travada' + (d.desde?.[f] ? ' · ' + duracao(d.desde[f]) : '') }; }
   if (min !== null && min <= lim.critico) return { nivel: 'crit', peso: 1, tag: 'Crítico' };
-  if (eg.length) return { nivel: 'erro', peso: 2, tag: eg[0] };
+  if (eg.length) return { nivel: 'erro', peso: 2, tag: eg[0] + (d.desde?.[eg[0]] ? ' · ' + duracao(d.desde[eg[0]]) : '') };
   if (min !== null && min <= lim.baixo) return { nivel: 'baixo', peso: 3, tag: 'Toner baixo' };
   if (pb.length) return { nivel: 'baixo', peso: 4, tag: ehResiduo(pb[0]) ? 'Resíduo cheio' : PT.nome(pb[0].nome) };
   return { nivel: 'ok', peso: 9, tag: '' };
@@ -281,14 +296,15 @@ function card(p, c, lim) {
 
 function detalhes(p) {
   const e = ultimo, lim = e.limites, d = p.dados || {}, k = d.contadores || {};
-  const reais = [...errosReais(d), ...avisosReais(d).map(PT.aviso)];
-  const info = [...(d.erros || []).filter(x => !errosReais(d).includes(x) && !['Pouco toner', 'Sem toner'].includes(x)), ...(d.avisos || []).filter(PT.informativo).map(PT.aviso)];
+  // [mensagem original, texto em português]: a original é a chave do horário em que apareceu
+  const reais = [...errosReais(d).map(m => [m, m]), ...avisosReais(d).map(m => [m, PT.aviso(m)])];
+  const info = [...(d.erros || []).filter(x => !errosReais(d).includes(x) && !['Pouco toner', 'Sem toner'].includes(x)).map(m => [m, m]), ...(d.avisos || []).filter(PT.informativo).map(m => [m, PT.aviso(m)])];
   const cont = [['Total', k.total], ['A4 P&B', k.a4_pb], ['A4 cor', k.a4_cor], ['A3 P&B', k.a3_pb], ['A3 cor', k.a3_cor], ['Scans', k.scans]].filter(x => x[1] != null);
   document.getElementById('janela').innerHTML = `
     <div class="cab"><div><h3>${esc(nomeDe(p))}</h3><div class="sub">${esc(subDe(p))}</div>${DEMO ? '' : `<a class="vfic" href="/ficha?id=${p.id}" target="_blank" style="color:#7aa7ff;font-size:.9em">Ficha completa: histórico, trocas e rendimento →</a>`}</div><button class="fechar" onclick="fechar()">✕</button></div>
     ${!p.online ? `<div class="msgs"><div>Sem comunicação com a impressora. ${p.visto_online_em ? 'Última resposta ' + esc(tempo(p.visto_online_em, e.agora)) + '.' : 'Nunca respondeu: confira o IP e o SNMP.'}</div></div>` : ''}
-    ${reais.length ? `<div><h4>Alertas</h4><div class="msgs">${reais.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
-    ${info.length ? `<div><h4>Informativos (não precisa fazer nada agora)</h4><div class="msgs neutro">${info.map(m => `<div>${esc(m)}</div>`).join('')}</div></div>` : ''}
+    ${reais.length ? `<div><h4>Alertas</h4><div class="msgs">${reais.map(([r, t]) => msgComHora(d, r, t)).join('')}</div></div>` : ''}
+    ${info.length ? `<div><h4>Informativos (não precisa fazer nada agora)</h4><div class="msgs neutro">${info.map(([r, t]) => msgComHora(d, r, t)).join('')}</div></div>` : ''}
     ${toners(d).length ? `<div><h4>Toner</h4><div class="lista">${toners(d).map(s => linha(s, lim, true, p.previsao?.[s.nome])).join('')}</div></div>` : ''}
     ${pecas(d).length ? `<div><h4>Peças e consumíveis</h4><div class="lista">${pecas(d).map(s => linha(s, lim, false, p.previsao?.[s.nome])).join('')}</div></div>` : ''}
     ${cont.length ? `<div><h4>Contadores</h4><div class="info num">${cont.map(x => `<span>${x[0]}</span><span>${fmt(x[1])}</span>`).join('')}</div></div>` : ''}

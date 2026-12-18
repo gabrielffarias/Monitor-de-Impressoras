@@ -45,7 +45,8 @@
       for (const s of sup) if (s.tipo === 'toner' && s.pct > 3 && s.pct < 60) p.previsao[s.nome] = { dias: Math.max(1, Math.round(s.pct / 1.6)), porDia: 1.6 };
       return {
         ...p, online: true, atualizado_em: agora.toISOString(), visto_online_em: agora.toISOString(),
-        dados: { nome: `XRX${(9000 + i * 37).toString(16).toUpperCase()}`, modelo, serial: `DEMO${String(500 + i * 13).padStart(5, '0')}`, local: setor, status: 'online', erros, avisos, suprimentos: sup, contadores },
+        dados: { nome: `XRX${(9000 + i * 37).toString(16).toUpperCase()}`, modelo, serial: `DEMO${String(500 + i * 13).padStart(5, '0')}`, local: setor, status: 'online', erros, avisos, suprimentos: sup, contadores,
+          desde: Object.fromEntries([...erros, ...avisos].map((m, k) => [m, new Date(inicio - (12 + i * 23 + k * 7) * 60000).toISOString()])) },
       };
     });
     return {
