@@ -45,7 +45,7 @@
   body.modoQuadro main { padding-bottom: 0; }
   .quadros iframe { width: 100%; height: 600px; border: 0; display: none; background: var(--bg); }
   .quadros iframe.on { display: block; }
-  html { scrollbar-color: #2e3a4a transparent; }
+  html { scrollbar-color: #2e3a4a transparent; color-scheme: dark; }
 
   @media (max-width: 900px) {
     .casca { grid-template-columns: 1fr; }
@@ -237,21 +237,22 @@ const esqueleto = () => `<div class="box"><div class="esq" style="height:18px;wi
 function quando(iso) { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'agora' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; }
 function abaImpressoras() {
   const f = filtro.toLowerCase();
-  const vis = lista.filter(p => !f || [p.ip, p.apelido, p.setor, p.patrimonio, p.observacao, p.nome_snmp, p.serial, p.modelo].some(x => (x || '').toLowerCase().includes(f)));
+  const vis = lista.filter(p => !f || [p.ip, p.apelido, p.setor, p.patrimonio, p.observacao, p.nome_snmp, p.serial, p.mac, p.modelo].some(x => (x || '').toLowerCase().includes(f)));
   const linhas = vis.map(p => editando === p.id ? `
     <tr data-id="${p.id}"><td><input name="patrimonio" value="${esc(p.patrimonio)}" placeholder="patrimônio"></td><td><input name="ip" value="${esc(p.ip)}"></td>
       <td><input name="apelido" value="${esc(p.apelido)}"></td><td>${selEdificio(p.setor)}</td>
-      <td colspan="2"><select name="modelo_id" style="width:100%;margin-bottom:6px"><option value="">Modelo: automático${p.modelo ? ' (' + esc(p.modelo) + ')' : ''}</option>${modelosLista.map(m => `<option value="${m.id}" ${p.modelo_id === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>
+      <td colspan="3"><select name="modelo_id" style="width:100%;margin-bottom:6px"><option value="">Modelo: automático${p.modelo ? ' (' + esc(p.modelo) + ')' : ''}</option>${modelosLista.map(m => `<option value="${m.id}" ${p.modelo_id === m.id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>
         <input name="observacao" value="${esc(p.observacao)}" placeholder="observação"><div class="obs">Trocou a impressora? Mude o IP. A leitura antiga é apagada.</div></td>
       <td style="white-space:nowrap"><button class="pri peq" data-a="salvar">Salvar</button> <button class="peq" data-a="cancelar">Cancelar</button></td></tr>` : `
     <tr data-id="${p.id}" class="${p.ativo ? '' : 'inativa'}">
       <td>${esc(p.patrimonio || '—')}</td>
       <td style="white-space:nowrap"><span class="dot ${p.online === true ? 'on' : p.online === false ? 'off' : ''}"></span>${esc(p.ip)}</td>
       <td>${esc(p.apelido || '')}${p.observacao ? `<div class="obs">${esc(p.observacao)}</div>` : ''}</td><td>${esc(p.setor || '')}</td>
-      <td><div>${esc(p.modelo_nome || p.nome_snmp || '—')}</div><div class="mut">${esc([p.modelo_nome ? p.nome_snmp : p.modelo, p.serial].filter(Boolean).join(' · '))}</div></td>
+      <td><div>${esc(p.modelo_nome || p.nome_snmp || '—')}</div><div class="mut">${esc(p.modelo_nome ? p.nome_snmp || '' : p.modelo || '')}</div></td>
+      <td class="ident">${p.serial || p.mac ? `<div>${esc(p.serial || '—')}</div><div class="mut">${esc(p.mac || 'MAC na próxima leitura')}</div>` : `<span class="mut">${p.ativo ? 'na próxima leitura' : '—'}</span>`}</td>
       <td class="mut">${p.ativo ? quando(p.atualizado_em) : 'pausada'}</td>
       <td style="white-space:nowrap"><a href="/ficha?id=${p.id}" target="_blank"><button class="peq">Ficha</button></a> <button class="peq" data-a="editar">Editar</button> <button class="peq" data-a="pausar">${p.ativo ? 'Pausar' : 'Ativar'}</button> <button class="peq perigo" data-a="remover">Remover</button></td>
-    </tr>`).join('') || `<tr><td colspan="7" class="mut" style="padding:18px">${lista.length ? 'Nada encontrado.' : 'Nenhuma impressora ainda. Adicione acima.'}</td></tr>`;
+    </tr>`).join('') || `<tr><td colspan="8" class="mut" style="padding:18px">${lista.length ? 'Nada encontrado.' : 'Nenhuma impressora ainda. Adicione acima.'}</td></tr>`;
   const ativas = lista.filter(p => p.ativo).length, pausadas = lista.length - ativas;
   return `
     <div class="box"><h2>Adicionar impressora</h2>
@@ -262,12 +263,12 @@ function abaImpressoras() {
         <label>Edifício${selEdificio('')}</label>
         <button class="pri">Adicionar</button>
       </form>
-      <p class="mut" style="margin-top:8px">Nome, local, modelo e serial vêm sozinhos da impressora. Patrimônio e apelido (ex.: "12º andar - Jurídico") valem quando você adiciona um IP por vez. Observação: use Editar. A lista de edifícios fica em Configurações.</p>
+      <p class="mut" style="margin-top:8px">Nome, local, modelo, número de série e MAC vêm sozinhos da impressora. Patrimônio e apelido (ex.: "12º andar - Jurídico") valem quando você adiciona um IP por vez. Observação: use Editar. A lista de edifícios fica em Configurações.</p>
     </div>
     <div class="box"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
       <h2 style="margin:0">Cadastradas · ${ativas} ativas${pausadas ? ` · ${pausadas} pausadas` : ''}</h2>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="busca" placeholder="Buscar IP, patrimônio ou serial" style="width:260px" value="${esc(filtro)}"><button id="exportar">Exportar Excel</button></div></div>
-      <div class="tabela"><table><thead><tr><th>Patrimônio</th><th>IP</th><th>Apelido</th><th>Edifício</th><th>Da impressora</th><th>Lida</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="busca" placeholder="Buscar IP, patrimônio, série ou MAC" style="width:260px" value="${esc(filtro)}"><button id="exportar">Exportar Excel</button></div></div>
+      <div class="tabela"><table><thead><tr><th>Patrimônio</th><th>IP</th><th>Apelido</th><th>Edifício</th><th>Da impressora</th><th>Nº de série · MAC</th><th>Lida</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
     </div>`;
 }
 
@@ -463,11 +464,11 @@ async function exportarExcel() {
   const cor = (d, c) => { const s = (d?.suprimentos || []).find(x => x.tipo === 'toner' && x.cor === c); return s?.pct ?? null; };
   const cil = d => (d?.suprimentos || []).filter(s => s.tipo === 'cilindro' || /drum|cilindro|imaging|imagem|\biu\b/i.test(s.nome || ''))
     .map(s => `${s.nome.replace(/,?\s*PN\s+\S+/i, '')}: ${s.pct === null ? 'ok' : Math.round(s.pct) + '%'}`).join(' | ');
-  const cab = ['Patrimônio', 'IP', 'Apelido', 'Edifício', 'Nome na rede', 'Local (impressora)', 'Modelo', 'Serial', 'Situação',
+  const cab = ['Patrimônio', 'IP', 'Apelido', 'Edifício', 'Nome na rede', 'Local (impressora)', 'Modelo', 'Nº de série', 'MAC', 'Situação',
     'Toner Preto %', 'Toner Ciano %', 'Toner Magenta %', 'Toner Amarelo %', 'Cilindros', 'Total páginas', 'A4 P&B', 'A4 cor', 'A3 P&B', 'A3 cor', 'Última leitura', 'Observação'];
   const linhas = lista.map(p => {
     const d = p.dados || {}, k = d.contadores || {};
-    return [p.patrimonio || '', p.ip, p.apelido || '', p.setor || '', d.nome || '', d.local || '', d.modelo || '', d.serial || '',
+    return [p.patrimonio || '', p.ip, p.apelido || '', p.setor || '', d.nome || '', d.local || '', d.modelo || '', d.serial || '', d.mac || '',
       !p.ativo ? 'Pausada' : p.online === true ? 'Online' : p.online === false ? 'Sem resposta' : 'Aguardando',
       cor(d, 'preto'), cor(d, 'ciano'), cor(d, 'magenta'), cor(d, 'amarelo'), cil(d),
       k.total ?? null, k.a4_pb ?? null, k.a4_cor ?? null, k.a3_pb ?? null, k.a3_cor ?? null,

@@ -11,7 +11,7 @@ export default rota(async (req, res) => {
   const id = Number(new URL(req.url, 'http://x').searchParams.get('id')) || null;
 
   if (req.method === 'GET') {
-    const lista = await q(`SELECT p.*, l.online, l.atualizado_em, l.dados, l.dados->>'nome' AS nome_snmp, l.dados->>'modelo' AS modelo, l.dados->>'serial' AS serial,
+    const lista = await q(`SELECT p.*, l.online, l.atualizado_em, l.dados, l.dados->>'nome' AS nome_snmp, l.dados->>'modelo' AS modelo, l.dados->>'serial' AS serial, l.dados->>'mac' AS mac,
                                   COALESCE(mp.nome, ma.nome) AS modelo_nome
                            FROM printers p LEFT JOIN leituras l ON l.printer_id = p.id
                            LEFT JOIN modelos mp ON mp.id = p.modelo_id LEFT JOIN modelos ma ON ma.snmp = l.dados->>'modelo'

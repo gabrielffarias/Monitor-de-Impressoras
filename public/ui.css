@@ -77,3 +77,6 @@ td.n, th.n { text-align: right; }
 .esq { background: linear-gradient(90deg, #151c27 0%, #1c2533 50%, #151c27 100%); background-size: 200% 100%; animation: esq 1.2s linear infinite; border-radius: 6px; }
 @keyframes esq { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .esq { animation: none; } * { transition: none !important; } }
+
+/* Mesma barra de rolagem escura do admin em todas as telas (também dentro das abas embutidas) */
+html { scrollbar-color: #2e3a4a transparent; color-scheme: dark; }

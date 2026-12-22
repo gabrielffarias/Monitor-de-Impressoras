@@ -97,7 +97,7 @@ function render(F) {
           ${Object.keys(F.previsao).length ? '' : '<p class="mut" style="margin-top:8px">A previsão aparece depois de uns 3 dias de leituras.</p>'}</div>
         ${F.saude ? blocoSaude(F) : ''}
         <div class="box"><h2>Equipamento</h2><div class="info">
-          <span>Patrimônio</span><span>${esc(p.patrimonio || '—')}</span><span>Serial</span><span>${esc(d.serial || '—')}</span>
+          <span>Patrimônio</span><span>${esc(p.patrimonio || '—')}</span><span>Nº de série</span><span>${esc(d.serial || '—')}</span><span>MAC</span><span>${esc(d.mac || '—')}</span>
           <span>Modelo</span><span>${esc(d.modelo || '—')}</span><span>Nome na rede</span><span>${esc(d.nome || '—')}</span>
           <span>Local (impressora)</span><span>${esc(d.local || '—')}</span><span>Edifício</span><span>${esc(p.setor || '—')}</span>
           <span>Última leitura</span><span>${p.atualizado_em ? quando(p.atualizado_em) : '—'}</span>
