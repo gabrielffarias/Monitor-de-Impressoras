@@ -62,6 +62,11 @@
   .acoesLinha input { max-width: 340px; }
   .sub2 { font-size: 12px; color: var(--mut); }
   .sub2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+  .zerar { border: 1px solid var(--line2); border-radius: var(--raio-g); background: var(--card2); padding: 14px 16px; margin: -4px 0 14px; }
+  .zerar p { margin: 0 0 10px; font-size: 13px; color: var(--mut); }
+  .zerar label { display: inline-flex; align-items: center; gap: 7px; margin: 0 16px 8px 0; font-size: 13.5px; cursor: pointer; }
+  .zerar input[type=date] { width: auto; }
+  .contagem { font-size: 13px; color: var(--mut); margin: -6px 0 14px; }
   @media (max-width: 700px) { .opc { display: none; } .nota .trilho { display: none; } .nota { min-width: 0; } .faixa > div { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
@@ -123,6 +128,9 @@ const ORDENS = {
   custo: ['Maior custo por página', (a, b) => (b.custo.por_pagina ?? -1) - (a.custo.por_pagina ?? -1)],
   total: ['Maior contador total', (a, b) => (b.total ?? -1) - (a.total ?? -1)],
 };
+let zerarAberto = false;
+const proxAno = () => new Date().getFullYear() + 1;
+const dataBr = d => d.length > 10 ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).replace(',', ' às') : d.split('-').reverse().join('/');
 function renderSaude() {
   const P = S.parque, lista = [...S.impressoras].sort(ORDENS[ordem][1]);
   const motivo = l => S.regras.filter(r => l.perdas[r.chave] > 0).sort((a, b) => l.perdas[b.chave] - l.perdas[a.chave]);
@@ -134,9 +142,17 @@ function renderSaude() {
       <div><b>${porPag(P.custo_por_pagina)}</b><span>custo de suprimento por página (90 dias)</span></div>
       <div><b>${fmt(P.paginas_90)}</b><span>páginas nos últimos 90 dias</span></div>
     </div>
+    ${S.saude_desde ? `<p class="contagem">${S.saude_desde.length === 10 && new Date(S.saude_desde + 'T00:00:00-03:00').getTime() > Date.now() ? `A contagem de saúde começa em <b>${dataBr(S.saude_desde)}</b>. Até lá todas ficam com 100.` : `Saúde contando desde <b>${dataBr(S.saude_desde)}</b>.`}</p>` : ''}
     ${P.trocas_sem_preco ? `<div class="msg on erro" style="background:#241c06;color:#ffd166;border-color:#5c4710">${P.trocas_sem_preco} troca(s) de suprimento sem preço cadastrado ficaram fora do custo. Cadastre o preço dos itens no Estoque.</div>` : ''}
 
-    <div class="box"><h2><span>Ranking das impressoras</span><span class="acoes"><select id="ordem" aria-label="Ordenar">${Object.entries(ORDENS).map(([k, [t]]) => `<option value="${k}" ${k === ordem ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="peq" data-a="xlsSaude">Exportar Excel</button></span></h2>
+    <div class="box"><h2><span>Ranking das impressoras</span><span class="acoes"><select id="ordem" aria-label="Ordenar">${Object.entries(ORDENS).map(([k, [t]]) => `<option value="${k}" ${k === ordem ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="peq" data-a="abrirZerar">Zerar saúde</button><button class="peq" data-a="xlsSaude">Exportar Excel</button></span></h2>
+      ${zerarAberto ? `<div class="zerar">
+        <p>Todas as impressoras voltam para 100 e a nota passa a contar só o que acontecer a partir da data escolhida: páginas, erros, quedas e trocas antes da hora. Use depois de uma manutenção geral do parque. Contadores, histórico e custos não mudam.</p>
+        <label><input type="radio" name="zDesde" value="hoje" checked> A partir de hoje</label>
+        <label><input type="radio" name="zDesde" value="${proxAno()}-01-01"> A partir de 1º de janeiro de ${proxAno()}</label>
+        <label><input type="radio" name="zDesde" value="outra"> Outra data <input type="date" id="zData"></label>
+        <div class="acoesLinha" style="margin-top:6px"><button class="pri" data-a="zerar">Zerar saúde de todas</button><button class="fantasma" data-a="abrirZerar">Cancelar</button></div>
+      </div>` : ''}
       <p class="mut" style="margin:-6px 0 12px">Toque numa impressora para ver por que ela tem essa nota e registrar uma revisão geral. Depois da revisão, o uso para decidir troca conta a partir daquele dia.</p>
       <div class="tabela"><table><thead><tr><th>Impressora</th><th>Saúde</th><th class="n">Desde a revisão</th><th class="n opc">Contador total</th><th class="n opc">Média por mês</th><th class="n opc">Trocas (12 meses)</th><th class="n opc">Erros (30 dias)</th><th class="n">Custo por página</th></tr></thead><tbody>
       ${lista.map(l => `<tr class="linhaImp ${aberta === l.id ? 'aberta' : ''}" data-id="${l.id}">
@@ -271,6 +287,19 @@ document.addEventListener('click', e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]');
   if (b?.dataset.a === 'xlsSaude' && S) return exportarSaude();
+  if (b?.dataset.a === 'abrirZerar') { zerarAberto = !zerarAberto; return renderSaude(); }
+  if (b?.dataset.a === 'zerar') {
+    const opc = document.querySelector('input[name=zDesde]:checked')?.value;
+    const desde = opc === 'hoje' ? null : opc === 'outra' ? $('#zData').value : opc;
+    if (opc === 'outra' && !desde) { $('#zData').focus(); return; }
+    if (!b.dataset.confirma) { b.dataset.confirma = '1'; b.textContent = 'Confirmar: zerar todas'; setTimeout(() => { if (b.isConnected) { delete b.dataset.confirma; b.textContent = 'Zerar saúde de todas'; } }, 5000); return; }
+    b.disabled = true; b.textContent = 'Zerando…';
+    const r = await fetch('/api/admin/relatorio', { method: 'POST', headers: { 'x-sessao': token, 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'zerar_saude', desde }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { zerarAberto = false; $('#msg').className = 'msg on ok'; $('#msg').textContent = `Saúde zerada. Contando a partir de ${dataBr(j.desde)}.`; await carregarSaude(); }
+    else { $('#msg').className = 'msg on erro'; $('#msg').textContent = j.erro || 'Não consegui zerar.'; b.disabled = false; b.textContent = 'Zerar saúde de todas'; }
+    return;
+  }
   if (b?.dataset.a === 'revisao') {
     if (!confirmarRev(b)) return;
     b.disabled = true; b.textContent = 'Registrando…';

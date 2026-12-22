@@ -1,13 +1,27 @@
 import { q } from '../../lib/db.js';
-import { json, rota } from '../../lib/http.js';
+import { json, rota, lerCorpo } from '../../lib/http.js';
 import { adminDe } from '../../lib/auth.js';
 import { usoSaude, tempoResolucao } from '../../lib/relatorios.js';
-import { tempoResolucaoLigado } from '../../lib/ajustes.js';
+import { tempoResolucaoLigado, gravarAjuste } from '../../lib/ajustes.js';
 
 // Relatório interno: GET ?mes=2026-12 → páginas e trocas por impressora no mês, fechamento de contadores,
 // uso dos últimos 7 dias (parada / sobrecarregada) e trocas antes da hora.
 export default rota(async (req, res) => {
   if (!(await adminDe(req))) return json(res, 401, { erro: 'faça login' });
+  // POST {acao:'zerar_saude', desde:'YYYY-MM-DD'}: todas voltam para 100 e a nota conta só a partir dessa data.
+  // Se a data é hoje ou já passou, registra também uma revisão geral em cada impressora com o contador de agora.
+  if (req.method === 'POST') {
+    const u = await adminDe(req), b = await lerCorpo(req);
+    if (b.acao !== 'zerar_saude') return json(res, 400, { erro: 'ação desconhecida' });
+    const [{ hoje }] = await q(`SELECT to_char(NOW() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS hoje`);
+    const desde = b.desde || hoje;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || isNaN(Date.parse(desde))) return json(res, 400, { erro: 'data inválida' });
+    await gravarAjuste('saude_desde', desde === hoje ? new Date().toISOString() : desde); // hoje = a partir de agora
+    if (desde <= hoje) await q(`INSERT INTO revisoes (printer_id, contador, obs, usuario)
+      SELECT p.id, (l.dados->'contadores'->>'total')::bigint, 'Saúde zerada (contagem nova)', $1
+      FROM printers p LEFT JOIN leituras l ON l.printer_id = p.id WHERE p.ativo`, [u.usuario || u.nome || null]);
+    return json(res, 200, { ok: true, desde });
+  }
   const u = new URL(req.url, 'http://x');
   const [{ atual }] = await q(`SELECT to_char(NOW() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') AS atual`);
   const mes = /^\d{4}-\d{2}$/.test(u.searchParams.get('mes') || '') ? u.searchParams.get('mes') : atual;
