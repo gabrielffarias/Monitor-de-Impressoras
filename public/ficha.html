@@ -40,6 +40,10 @@
   .erro { padding: 40px; text-align: center; color: var(--mut); }
   a { color: #7aa7ff; }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/ui.css">
+
 </head>
 <body>
 <div id="app"><p class="mut">Carregando…</p></div>
@@ -51,7 +55,7 @@ const fmt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR');
 const quando = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const COR = { preto: 'var(--k)', ciano: 'var(--c)', magenta: 'var(--m)', amarelo: 'var(--y)' };
 const ROT = { preto: 'Toner Preto', ciano: 'Toner Ciano', magenta: 'Toner Magenta', amarelo: 'Toner Amarelo' };
-const ICONE = { troca: '🔄', offline: '⚫', voltou: '🟢', erro: '⚠️', nota: '📝' };
+const ICONE = { troca: '🔄', suspeita: '🟠', offline: '⚫', voltou: '🟢', erro: '⚠️', nota: '📝', revisao: '🛠️', mudanca: '📍', substituida: '🔁' };
 const id = new URL(location.href).searchParams.get('id');
 let sessao = null, chave = null; try { sessao = localStorage.getItem('sessao'); chave = localStorage.getItem('chave'); } catch {}
 const nomeCurto = n => PT.nome(n);
@@ -91,6 +95,7 @@ function render(F) {
       <div>
         <div class="box"><h2>Suprimentos</h2>${sup || '<p class="mut">Sem leitura ainda.</p>'}
           ${Object.keys(F.previsao).length ? '' : '<p class="mut" style="margin-top:8px">A previsão aparece depois de uns 3 dias de leituras.</p>'}</div>
+        ${F.saude ? blocoSaude(F) : ''}
         <div class="box"><h2>Equipamento</h2><div class="info">
           <span>Patrimônio</span><span>${esc(p.patrimonio || '—')}</span><span>Serial</span><span>${esc(d.serial || '—')}</span>
           <span>Modelo</span><span>${esc(d.modelo || '—')}</span><span>Nome na rede</span><span>${esc(d.nome || '—')}</span>
@@ -115,8 +120,35 @@ function render(F) {
         </div>
       </div>
     </div>`;
+  const fr = $('#fRev');
+  if (fr) fr.onsubmit = async e => {
+    e.preventDefault(); const b = $('#bRev');
+    if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Confirmar: peças trocadas'; setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = 'Registrar revisão geral'; } }, 5000); return; }
+    try { await api('POST', { acao: 'revisao', obs: fr.obs.value }); carregar(); } catch (err) { alert(err.message); }
+  };
   const f = $('#fNota');
   if (f) f.onsubmit = async e => { e.preventDefault(); try { await api('POST', { texto: f.texto.value }); carregar(); } catch (err) { alert(err.message); } };
+}
+
+// uso e saúde desta impressora (a mesma nota do relatório)
+function blocoSaude(F) {
+  const l = F.saude, cor = l.nota == null ? '#4b5563' : l.nota >= 80 ? 'var(--ok)' : l.nota >= 60 ? 'var(--baixo)' : 'var(--crit)';
+  const pior = l.posicao?.pior, de = l.posicao?.de;
+  return `<div class="box"><h2>Uso e saúde</h2>
+    <div style="display:flex;align-items:baseline;gap:12px;margin:6px 0 10px"><b style="font-size:34px;color:${cor};font-variant-numeric:tabular-nums">${l.nota ?? '—'}</b>
+      <span class="mut">${l.nota == null ? 'ainda sem leituras suficientes' : `de 100 · ${pior === 1 ? 'a pior' : pior + 'ª pior'} de ${de} impressoras`}</span></div>
+    <div class="info">
+      <span>Desde a última revisão</span><span>${fmt(l.desde_revisao)} págs${l.revisao ? ` (revisão em ${new Date(l.revisao.data).toLocaleDateString('pt-BR')})` : ' (nunca revisada)'}</span>
+      <span>Contador total</span><span>${fmt(l.total)}</span>
+      <span>Média por mês</span><span>${fmt(l.media_mes)} págs</span>
+      <span>Trocas em 12 meses</span><span>${l.trocas_12m.toner} de toner · ${l.trocas_12m.pecas} de peças${l.trocas_12m.antes_da_hora ? ` · ${l.trocas_12m.antes_da_hora} antes da hora` : ''}</span>
+      <span>Erros em 30 dias</span><span>${l.erros_30}${l.atolamentos_30 ? ` (${l.atolamentos_30} atolamentos)` : ''}</span>
+      <span>Custo por página</span><span>${l.custo.por_pagina == null ? '—' : 'R$ ' + l.custo.por_pagina.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</span>
+    </div>
+    ${F.admin ? `<form id="fRev" style="display:grid;gap:8px;margin-top:14px"><input name="obs" placeholder="Revisão geral: o que foi trocado (opcional)">
+      <div><button class="pri" id="bRev">Registrar revisão geral</button></div>
+      <p class="mut">Use quando a máquina recebeu peças novas por dentro. O contador continua, mas o uso para decidir troca passa a contar daqui.</p></form>` : ''}
+  </div>`;
 }
 
 async function carregar() {

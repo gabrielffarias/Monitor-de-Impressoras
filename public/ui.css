@@ -1,0 +1,79 @@
+/* Sistema visual do admin (admin, estoque, relatórios, ficha). Mesmo fundo e cores de toner do painel da TV. */
+:root {
+  --bg: #0b0f15; --card: #121821; --card2: #18202c; --line: #222b38; --line2: #2e3a4a;
+  --txt: #e8edf3; --mut: #8a96a8; --dim: #5d6879;
+  --azul: #2f7cf6; --azul2: #1f63d1; --ok: #2fbf71; --baixo: #f5b000; --crit: #ff4d4f; --erro: #ff8a3d;
+  --c: #17b8e6; --m: #e6338a; --y: #f2d200; --k: #e9edf2;
+  --raio: 8px; --raio-g: 12px;
+  --fonte: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--txt); font-family: var(--fonte); font-size: 14.5px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+::selection { background: rgba(47,124,246,.35); }
+.num, td.n, .tab { font-variant-numeric: tabular-nums; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+h2 { font-size: 15px; font-weight: 600; }
+.mut { color: var(--mut); font-size: 13px; }
+a { color: #7fb0ff; text-decoration: none; } a:hover { text-decoration: underline; }
+
+/* botões: primário (uma ação principal por tela), normal, perigo, fantasma e pequeno */
+button, .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 36px; padding: 0 14px; border-radius: var(--raio); border: 1px solid var(--line2);
+  background: var(--card2); color: var(--txt); font: 600 13.5px/1 var(--fonte); cursor: pointer; white-space: nowrap;
+  transition: background .12s, border-color .12s, color .12s;
+}
+button:hover, .btn:hover { background: #1f2938; border-color: #3a485c; text-decoration: none; }
+button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }
+button.pri, .btn.pri { background: var(--azul); border-color: var(--azul); color: #fff; }
+button.pri:hover, .btn.pri:hover { background: var(--azul2); border-color: var(--azul2); }
+button.perigo { color: #ffb4b6; border-color: #5a2328; background: transparent; }
+button.perigo:hover { background: #2a1316; border-color: #7a2a30; }
+button.fantasma { background: transparent; border-color: transparent; color: var(--mut); }
+button.fantasma:hover { background: var(--card2); color: var(--txt); }
+button.peq { height: 30px; padding: 0 10px; font-size: 12.5px; }
+button svg, .btn svg { width: 16px; height: 16px; flex: none; }
+
+/* campos */
+input, select, textarea {
+  background: #0d131b; border: 1px solid var(--line2); color: var(--txt); border-radius: var(--raio);
+  padding: 0 11px; height: 36px; font: 14px var(--fonte); width: 100%;
+}
+textarea { height: auto; padding: 9px 11px; min-height: 64px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--dim); }
+input:focus, select:focus, textarea:focus { border-color: var(--azul); outline: none; box-shadow: 0 0 0 3px rgba(47,124,246,.18); }
+input[type=checkbox], input[type=radio] { width: auto; height: auto; accent-color: var(--azul); }
+label { display: grid; gap: 5px; font-size: 12.5px; color: var(--mut); font-weight: 500; }
+
+/* tabelas */
+.tabela { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--raio-g); background: var(--card); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 12px; color: var(--mut); font-weight: 600; text-transform: none; letter-spacing: 0; background: #0f151e; position: sticky; top: 0; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: rgba(255,255,255,.015); }
+td.n, th.n { text-align: right; }
+
+/* blocos */
+.box { background: var(--card); border: 1px solid var(--line); border-radius: var(--raio-g); padding: 18px; margin-bottom: 16px; }
+.box > h2 { margin-bottom: 4px; }
+.box > h2 + .mut { margin-bottom: 14px; display: block; }
+
+/* selos de situação */
+.selo { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: #1d2633; color: var(--mut); white-space: nowrap; }
+.selo::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.selo.ok { background: rgba(47,191,113,.12); color: #6fe0a3; }
+.selo.atencao { background: rgba(245,176,0,.12); color: #ffd166; }
+.selo.ruim { background: rgba(255,77,79,.13); color: #ff9a9b; }
+
+/* aviso no topo (salvo, erro) */
+.msg { display: none; padding: 10px 14px; border-radius: var(--raio); margin-bottom: 14px; font-size: 13.5px; border: 1px solid transparent; }
+.msg.on { display: block; }
+.msg.ok { background: #0f2419; color: #8ff0b8; border-color: #1c4a31; }
+.msg.erro { background: #2a1214; color: #ffb4b6; border-color: #5a2328; }
+
+/* carregando: esqueleto em vez de tela vazia */
+.esq { background: linear-gradient(90deg, #151c27 0%, #1c2533 50%, #151c27 100%); background-size: 200% 100%; animation: esq 1.2s linear infinite; border-radius: 6px; }
+@keyframes esq { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .esq { animation: none; } * { transition: none !important; } }

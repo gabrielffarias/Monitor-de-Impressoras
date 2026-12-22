@@ -4,6 +4,8 @@ import { normalizar } from '../../lib/normaliza.js';
 import { LIMITE_CRITICO, LIMITE_BAIXO, FALHAS_PARA_OFFLINE, horarioDeAlerta } from '../../lib/config.js';
 import { enviarTelegram, esc } from '../../lib/telegram.js';
 import { enviarPush } from '../../lib/push.js';
+import { resumoMensal } from '../../lib/relatorios.js';
+import { lerAjuste, gravarAjuste, tempoResolucaoLigado } from '../../lib/ajustes.js';
 import { detectarTrocas, registrarTroca, acharItem, saldoDe, nomeCurtoModelo } from '../../lib/estoque.js';
 import { contadorPara, gravarDiario, gravarEventos, limpezaOcasional } from '../../lib/historico.js';
 
@@ -53,7 +55,7 @@ export default rota(async (req, res) => {
   const estadoAntes = new Map(leit.map(r => [r.printer_id, r]));
   const diario = [], eventos = [];
   const podeAvisar = horarioDeAlerta();
-  const novos = [], voltaram = [], trocas = [], estoqueBaixo = new Map(), contadores = [];
+  const novos = [], voltaram = [], trocas = [], estoqueBaixo = new Map(), contadores = [], resolvidos = [];
 
   for (const r of resultados) {
     const p = ativas.get(Number(r.id));
@@ -63,6 +65,13 @@ export default rota(async (req, res) => {
       // quando cada erro/aviso apareceu: guarda o primeiro horário enquanto a mensagem continuar na impressora
       const desdeAntes = antes.get(p.id)?.desde || {}, agoraIso = new Date().toISOString();
       d.desde = Object.fromEntries([...(d.erros || []), ...(d.avisos || [])].map(m => [m, desdeAntes[m] || agoraIso]));
+      // problema que sumiu: guarda quanto tempo ficou (tempo de resolução)
+      for (const [m, ini] of Object.entries(desdeAntes)) if (!(m in d.desde) && !SO_INFO.test(m) && (/jam|atolad/i.test(m) || !ROTINA.test(m)))
+        resolvidos.push({ printer_id: p.id, mensagem: m, inicio: ini, fim: agoraIso, minutos: Math.max(0, Math.round((Date.parse(agoraIso) - Date.parse(ini)) / 60000)) });
+      // serial diferente no mesmo IP = trocaram a máquina
+      const serialAntes = antes.get(p.id)?.serial;
+      if (serialAntes && d.serial && serialAntes !== d.serial)
+        eventos.push({ printer_id: p.id, tipo: 'substituida', texto: `Impressora substituída: serial ${serialAntes} → ${d.serial}${d.modelo ? ' (' + d.modelo + ')' : ''}`, usuario: 'agente' });
       const nome = p.apelido || d.nome || p.ip;
       p.modelo_id = p.modelo_id || modelos.get(d.modelo) || null; // escolhido no admin ou o que a impressora informa
 
@@ -150,6 +159,8 @@ export default rota(async (req, res) => {
       FROM jsonb_to_recordset($1::jsonb) AS x(printer_id int, c jsonb)
       ON CONFLICT (printer_id, mes) DO UPDATE SET fim = EXCLUDED.fim, fim_em = NOW()`, [JSON.stringify(contadores)]);
   await gravarEventos(eventos);
+  if (resolvidos.length) await q(`INSERT INTO resolucoes (printer_id, mensagem, inicio, fim, minutos)
+      SELECT x.printer_id, x.mensagem, x.inicio, x.fim, x.minutos FROM jsonb_to_recordset($1::jsonb) AS x(printer_id int, mensagem text, inicio timestamptz, fim timestamptz, minutos int)`, [JSON.stringify(resolvidos)]);
   await limpezaOcasional();
 
   const partes = [];
@@ -165,6 +176,18 @@ export default rota(async (req, res) => {
     else for (const n of novos) cel += await enviarPush(n[3].titulo, n[3].texto, { tag: `${n[0]}-${n[1]}`, impressora: n[0] });
     // Só marca como avisado se chegou em algum lugar (Telegram ou celular); senão tenta de novo no próximo ciclo
     if (tg || cel) for (const [pid, chave] of novos) await q('INSERT INTO alertas (printer_id, chave) VALUES ($1, $2) ON CONFLICT DO NOTHING', [pid, chave]);
+  }
+  // Resumo interno do mês que passou: vai no primeiro ciclo do mês novo (dentro do horário de alertas)
+  if (podeAvisar) {
+    const [{ atual, anterior }] = await q(`SELECT to_char(NOW() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') AS atual,
+                                                  to_char((NOW() AT TIME ZONE 'America/Sao_Paulo') - INTERVAL '1 month', 'YYYY-MM') AS anterior`);
+    if ((await lerAjuste('resumo_mes')) !== atual) {
+      await gravarAjuste('resumo_mes', atual);   // marca antes de mandar: nunca sai duas vezes
+      try {
+        const r = await resumoMensal(anterior, await tempoResolucaoLigado());
+        if (r) { await enviarTelegram(r.html); await enviarPush(r.titulo, r.texto, { tag: 'resumo-' + anterior }); }
+      } catch (e) { console.error('resumo do mês:', e.message); }
+    }
   }
   json(res, 200, { ok: true, recebidas: resultados.length, alertas: novos.length, trocas: trocas.length });
 });

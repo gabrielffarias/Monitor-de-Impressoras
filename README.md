@@ -27,7 +27,13 @@ Não precisa de servidor próprio: a API e as páginas rodam na **Vercel** e os 
 - **Painel**: o mesmo painel da TV.
 - **Impressoras**: cadastro por IP (pode colar vários de uma vez), apelido, edifício, patrimônio, modelo e exportação para Excel.
 - **Estoque**: entrada lendo o PDF da nota fiscal (DANFE), **baixa automática** quando detecta a troca de um toner, cilindro, fusor ou recipiente de resíduo, rendimento real de cada suprimento e sugestão do que pedir ao almoxarifado central.
-- **Relatórios**: páginas por edifício no mês, impressoras paradas ou sobrecarregadas, trocas antes da hora e fechamento de contadores com exportação para Excel.
+- **Relatórios**
+  - **Uso e saúde**: ranking das impressoras com nota de saúde de 0 a 100 (desgaste desde a última revisão, erros e atolamentos, trocas antes da hora, quedas, sobrecarga), uso médio por mês, contador total e **custo de suprimento por página**. Ordena por candidatas a troca, pior saúde, mais usadas ou mais caras.
+  - **Revisão geral**: quando a máquina recebe peças novas, um botão registra o dia e o contador. O contador da impressora continua, mas o uso para decidir troca passa a contar dali.
+  - **Tempo de resolução** (opcional, ligado em Configurações): quanto cada problema ficou na impressora até sumir.
+  - **Fechamento do mês**: páginas por edifício, paradas ou sobrecarregadas, trocas antes da hora e contadores com exportação para Excel.
+  - **Resumo interno no dia 1** (Telegram e celular): páginas, custo, saúde do parque e quem precisa de atenção.
+- **Histórico do equipamento** na ficha: mudanças de lugar, de IP e troca da máquina (detectada pelo serial).
 - **Usuários** e **Configurações** (intervalo de leitura, horário, edifícios, chave da TV).
 - **Ficha da impressora**: histórico de trocas, rendimento, eventos e anotações da equipe.
 

@@ -49,6 +49,10 @@
   .tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #1f2937; color: var(--mut); }
   a { color: #7aa7ff; }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/ui.css">
+
 <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
 <style>.embed body { padding: 4px 2px; } .embed .nav, .embed header h1 { display: none; } .embed header { margin-bottom: 8px; }</style>
 </head>
@@ -203,7 +207,8 @@ function janelaItem(i = {}) {
       <div class="g2"><label>Cor<select name="cor"><option value="">Não se aplica</option>${Object.keys(CORES).map(c => `<option value="${c}" ${i.cor === c ? 'selected' : ''}>${NOMES_COR[c]}</option>`).join('')}</select></label>
         <label>Estoque mínimo<input name="minimo" type="number" min="0" value="${i.minimo ?? 1}"></label></div>
       ${campoModelos(i)}
-      <label>Rendimento prometido (páginas, opcional)<input name="rendimento_nominal" type="number" min="0" value="${i.rendimento_nominal ?? ''}" placeholder="ex.: 10100 — o fabricante informa; serve para comparar com o real"></label>
+      <div class="g2"><label>Rendimento prometido (páginas, opcional)<input name="rendimento_nominal" type="number" min="0" value="${i.rendimento_nominal ?? ''}" placeholder="ex.: 10100"></label>
+        <label>Preço unitário (R$, opcional)<input name="preco" inputmode="decimal" value="${i.preco != null ? Number(i.preco).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" placeholder="ex.: 389,90 · entra no custo por página"></label></div>
       ${i.id ? '' : '<label>Saldo atual (contagem de hoje)<input name="saldo_inicial" type="number" min="0" value="0"></label>'}
       <div class="acoes"><button class="pri">Salvar</button><button type="button" data-a="fechar">Cancelar</button></div></form>`);
   $('#fItem').onsubmit = async e => {

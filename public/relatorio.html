@@ -32,14 +32,46 @@
   .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; background: #3a1214; color: #ffb4b6; display: none; } .msg.on { display: block; }
   a { color: #7aa7ff; }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/ui.css">
+<style>
+  body { max-width: 1250px; }
+  .box h2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .vistas { display: inline-flex; background: #0d131b; border: 1px solid var(--line2); border-radius: 10px; padding: 3px; gap: 2px; }
+  .vistas button { height: 30px; border: 0; background: transparent; color: var(--mut); border-radius: 7px; font-weight: 600; }
+  .vistas button.on { background: var(--card2); color: var(--txt); box-shadow: 0 0 0 1px var(--line2) inset; }
+  .acoes select { width: auto; }
+  .faixa { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--line); border-radius: var(--raio-g); background: var(--card); margin-bottom: 16px; overflow: hidden; }
+  .faixa > div { padding: 14px 16px; border-right: 1px solid var(--line); }
+  .faixa > div:last-child { border-right: 0; }
+  .faixa b { display: block; font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .faixa span { font-size: 12.5px; color: var(--mut); }
+  .nota { display: flex; align-items: center; gap: 10px; min-width: 150px; }
+  .nota b { font-size: 16px; font-variant-numeric: tabular-nums; width: 2.2ch; text-align: right; }
+  .nota .trilho { flex: 1; height: 6px; background: #222b37; border-radius: 99px; overflow: hidden; }
+  .nota .trilho i { display: block; height: 100%; border-radius: 99px; }
+  tr.linhaImp { cursor: pointer; }
+  tr.aberta td { background: #141c28; }
+  tr.detalhe td { background: #10161f; padding: 16px 18px; }
+  .porque { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 26px; margin-bottom: 14px; }
+  .porque div { font-size: 13px; }
+  .porque .trilho { height: 5px; background: #222b37; border-radius: 99px; overflow: hidden; margin-top: 5px; }
+  .porque .trilho i { display: block; height: 100%; background: #e2706f; }
+  .acoesLinha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .acoesLinha input { max-width: 340px; }
+  .sub2 { font-size: 12px; color: var(--mut); }
+  .sub2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+  @media (max-width: 700px) { .opc { display: none; } .nota .trilho { display: none; } .nota { min-width: 0; } .faixa > div { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
 <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
 <style>.embed body { padding: 4px 2px; } .embed .nav, .embed header h1 { display: none; } .embed header { margin-bottom: 8px; }</style>
 </head>
 <body>
-<header><h1>📊 Relatórios</h1>
-  <div class="acoes"><select id="mes"></select><a class="nav" href="/admin"><button>← Admin</button></a><a class="nav" href="/estoque"><button>Estoque</button></a></div></header>
+<header><h1>Relatórios</h1>
+  <div class="acoes"><div class="vistas" role="tablist"><button data-v="saude" class="on">Uso e saúde</button><button data-v="mes">Fechamento do mês</button></div><select id="mes" aria-label="Mês"></select><a class="nav" href="/admin"><button>← Admin</button></a><a class="nav" href="/estoque"><button>Estoque</button></a></div></header>
 <div id="msg" class="msg"></div>
-<div id="app"><p class="mut">Carregando…</p></div>
+<div id="app"><div class="box"><div class="esq" style="height:18px;width:30%;margin-bottom:16px"></div><div class="esq" style="height:34px;margin-bottom:10px"></div><div class="esq" style="height:34px;margin-bottom:10px"></div><div class="esq" style="height:34px"></div></div></div>
 <script src="/xlsx.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -49,7 +81,12 @@ const data = iso => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit'
 const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nomeMes = m => { const [a, b] = m.split('-'); return `${NOMES_MES[Number(b) - 1]} de ${a}`; };
 let token = null; try { token = localStorage.getItem('sessao'); } catch {}
-let R = null;
+let R = null, S = null, vista = (() => { try { return localStorage.getItem('rel:vista') || 'saude'; } catch { return 'saude'; } })();
+let ordem = 'troca', aberta = null;
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const lido = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const real = v => v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const porPag = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 async function carregar(mes) {
   if (!token) { location.href = '/admin'; return; }
@@ -57,7 +94,86 @@ async function carregar(mes) {
   if (r.status === 401) { (window.top || window).location.href = '/admin'; return; }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { $('#msg').textContent = j.erro || 'Erro ' + r.status; $('#msg').classList.add('on'); return; }
-  R = j; render();
+  R = j; guardar('rel:mes', j);
+  $('#mes').innerHTML = R.meses.map(m => `<option value="${m}" ${m === R.mes ? 'selected' : ''}>${nomeMes(m)}</option>`).join('');
+  if (vista === 'mes') render();
+}
+async function carregarSaude() {
+  if (!token) return;
+  const mes = R?.mes || '';
+  const r = await fetch('/api/admin/relatorio?secao=saude' + (mes ? '&mes=' + mes : ''), { headers: { 'x-sessao': token } });
+  if (r.status === 401) { (window.top || window).location.href = '/admin'; return; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('#msg').textContent = j.erro || 'Erro ' + r.status; $('#msg').classList.add('on'); return; }
+  S = j; guardar('rel:saude', j); if (vista === 'saude') renderSaude();
+}
+function trocarVista(v) {
+  vista = v; try { localStorage.setItem('rel:vista', v); } catch {}
+  document.querySelectorAll('.vistas button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'saude') { if (S) renderSaude(); carregarSaude(); } else { if (R) render(); }
+}
+
+// ---------- Uso e saúde ----------
+const corNota = n => n == null ? '#4b5563' : n >= 80 ? 'var(--ok)' : n >= 60 ? 'var(--baixo)' : 'var(--crit)';
+const seloNota = l => l.nota == null ? '<span class="selo">sem dados</span>' : `<span class="selo ${l.situacao === 'boa' ? 'ok' : l.situacao === 'atenção' ? 'atencao' : 'ruim'}">${l.situacao === 'boa' ? 'Boa' : l.situacao === 'atenção' ? 'Atenção' : 'Ruim'}</span>`;
+const ORDENS = {
+  troca: ['Candidatas a troca (uso desde a revisão)', (a, b) => (b.desde_revisao ?? -1) - (a.desde_revisao ?? -1)],
+  saude: ['Pior saúde primeiro', (a, b) => (a.nota ?? 101) - (b.nota ?? 101)],
+  uso: ['Mais usadas por mês', (a, b) => (b.media_mes ?? -1) - (a.media_mes ?? -1)],
+  custo: ['Maior custo por página', (a, b) => (b.custo.por_pagina ?? -1) - (a.custo.por_pagina ?? -1)],
+  total: ['Maior contador total', (a, b) => (b.total ?? -1) - (a.total ?? -1)],
+};
+function renderSaude() {
+  const P = S.parque, lista = [...S.impressoras].sort(ORDENS[ordem][1]);
+  const motivo = l => S.regras.filter(r => l.perdas[r.chave] > 0).sort((a, b) => l.perdas[b.chave] - l.perdas[a.chave]);
+  const res = S.resolucao;
+  $('#app').innerHTML = `
+    <div class="faixa">
+      <div><b style="color:${corNota(P.nota_media)}">${P.nota_media ?? '—'}</b><span>nota média de saúde</span></div>
+      <div><b style="color:${P.ruins ? 'var(--crit)' : 'inherit'}">${P.ruins}</b><span>com saúde ruim e ${P.atencao} em atenção, de ${S.impressoras.length}</span></div>
+      <div><b>${porPag(P.custo_por_pagina)}</b><span>custo de suprimento por página (90 dias)</span></div>
+      <div><b>${fmt(P.paginas_90)}</b><span>páginas nos últimos 90 dias</span></div>
+    </div>
+    ${P.trocas_sem_preco ? `<div class="msg on erro" style="background:#241c06;color:#ffd166;border-color:#5c4710">${P.trocas_sem_preco} troca(s) de suprimento sem preço cadastrado ficaram fora do custo. Cadastre o preço dos itens no Estoque.</div>` : ''}
+
+    <div class="box"><h2><span>Ranking das impressoras</span><span class="acoes"><select id="ordem" aria-label="Ordenar">${Object.entries(ORDENS).map(([k, [t]]) => `<option value="${k}" ${k === ordem ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="peq" data-a="xlsSaude">Exportar Excel</button></span></h2>
+      <p class="mut" style="margin:-6px 0 12px">Toque numa impressora para ver por que ela tem essa nota e registrar uma revisão geral. Depois da revisão, o uso para decidir troca conta a partir daquele dia.</p>
+      <div class="tabela"><table><thead><tr><th>Impressora</th><th>Saúde</th><th class="n">Desde a revisão</th><th class="n opc">Contador total</th><th class="n opc">Média por mês</th><th class="n opc">Trocas (12 meses)</th><th class="n opc">Erros (30 dias)</th><th class="n">Custo por página</th></tr></thead><tbody>
+      ${lista.map(l => `<tr class="linhaImp ${aberta === l.id ? 'aberta' : ''}" data-id="${l.id}">
+          <td><b style="font-weight:600">${esc(l.apelido || l.ip)}</b><div class="sub2">${esc([String(l.modelo || '').replace(/^xerox\s+/i, ''), l.setor].filter(Boolean).join(' · ') || l.ip)}</div></td>
+          <td><div class="nota"><b style="color:${corNota(l.nota)}">${l.nota ?? '—'}</b><div class="trilho"><i style="width:${l.nota ?? 0}%;background:${corNota(l.nota)}"></i></div>${seloNota(l)}</div></td>
+          <td class="n">${fmt(l.desde_revisao)}${l.revisao ? `<div class="sub2">revisão em ${new Date(l.revisao.data).toLocaleDateString('pt-BR')}</div>` : ''}</td>
+          <td class="n opc">${fmt(l.total)}</td>
+          <td class="n opc">${fmt(l.media_mes)}</td>
+          <td class="n opc">${l.trocas_12m.toner} toner · ${l.trocas_12m.pecas} peças${l.trocas_12m.antes_da_hora ? `<div class="sub2" style="color:#ffd166">${l.trocas_12m.antes_da_hora} antes da hora</div>` : ''}</td>
+          <td class="n opc">${l.erros_30 || '—'}${l.atolamentos_30 ? `<div class="sub2">${l.atolamentos_30} atolamento(s)</div>` : ''}</td>
+          <td class="n">${porPag(l.custo.por_pagina)}</td></tr>
+        ${aberta === l.id ? `<tr class="detalhe"><td colspan="8">
+          <div class="porque">${S.regras.map(r => `<div>${esc(r.texto[0].toUpperCase() + r.texto.slice(1))}: <b>−${l.perdas[r.chave]}</b> <span class="sub2">de ${r.max}</span><div class="trilho"><i style="width:${l.perdas[r.chave] / r.max * 100}%"></i></div></div>`).join('')}</div>
+          <p class="sub2" style="margin-bottom:12px">${l.nota == null ? 'Ainda sem leituras suficientes.' : motivo(l).length ? 'O que mais pesa: ' + motivo(l).slice(0, 2).map(r => r.texto).join(' e ') + '.' : 'Nada pesando na nota.'}
+            ${l.custo.total ? ` Gastou ${real(l.custo.total)} em suprimentos nos últimos 90 dias.` : ''}${l.revisao ? ` Última revisão geral em ${new Date(l.revisao.data).toLocaleDateString('pt-BR')}${l.revisao.usuario ? ' por ' + esc(l.revisao.usuario) : ''}${l.revisao.obs ? ': ' + esc(l.revisao.obs) : ''}.` : ''}</p>
+          <div class="acoesLinha"><input id="obsRev" placeholder="O que foi feito (opcional), ex.: troca de fusor, rolos e cilindros"><button class="pri" data-a="revisao" data-id="${l.id}">Registrar revisão geral</button><a class="btn" href="/ficha?id=${l.id}" target="_blank">Abrir ficha</a></div>
+        </td></tr>` : ''}`).join('') || '<tr><td colspan="8" class="mut">Nenhuma impressora ativa.</td></tr>'}
+      </tbody></table></div>
+      <p class="mut" style="margin-top:10px">A nota começa em 100 e perde pontos por desgaste (até 35, chegando a ${fmt(S.vida_ref)} páginas desde a revisão), erros e atolamentos, trocas antes da hora, quedas de comunicação e uso muito acima do normal. Média por mês e custo usam os últimos 90 dias.</p>
+    </div>
+
+    <div class="box"><h2><span>Tempo de resolução</span>${res ? `<span class="mut">${nomeMes(S.mes)}</span>` : ''}</h2>
+      ${!S.tempo_resolucao_ligado ? '<p class="mut">Desligado. Dá para ligar em Configurações, onde fizer sentido para o contrato.</p>'
+        : !res.total ? '<p class="mut">Nenhum problema resolvido neste mês ainda.</p>'
+        : `<div class="faixa" style="margin-bottom:12px"><div><b>${res.mediana_min} min</b><span>tempo típico (mediana)</span></div><div><b>${res.media_min} min</b><span>média</span></div><div><b>${res.total}</b><span>problemas resolvidos</span></div></div>
+          <div class="tabela"><table><thead><tr><th>Impressora</th><th class="n">Ocorrências</th><th class="n">Tempo médio</th></tr></thead><tbody>
+          ${res.por_impressora.map(i => `<tr><td>${esc(i.apelido || i.ip)}<div class="sub2">${esc(i.setor || '')}</div></td><td class="n">${i.ocorrencias}</td><td class="n">${i.media_min} min</td></tr>`).join('')}</tbody></table></div>`}
+    </div>`;
+  $('#ordem').onchange = e => { ordem = e.target.value; renderSaude(); };
+}
+function exportarSaude() {
+  const cab = ['Patrimônio', 'IP', 'Impressora', 'Edifício', 'Modelo', 'Nota de saúde', 'Situação', 'Páginas desde a revisão', 'Última revisão', 'Contador total', 'Média por mês',
+    'Trocas de toner (12m)', 'Trocas de peças (12m)', 'Antes da hora (12m)', 'Erros (30d)', 'Atolamentos (30d)', 'Quedas (30d)', 'Custo suprimentos 90d (R$)', 'Custo por página (R$)'];
+  const linhas = [...S.impressoras].sort(ORDENS[ordem][1]).map(l => [l.patrimonio || '', l.ip, l.apelido || '', l.setor || '', l.modelo || '', l.nota ?? '', l.situacao || '',
+    l.desde_revisao ?? '', l.revisao ? new Date(l.revisao.data).toLocaleDateString('pt-BR') : '', l.total ?? '', l.media_mes ?? '',
+    l.trocas_12m.toner, l.trocas_12m.pecas, l.trocas_12m.antes_da_hora, l.erros_30, l.atolamentos_30, l.offline_30, l.custo.total, l.custo.por_pagina ?? '']);
+  baixarXlsx(`saude-impressoras-${new Date().toISOString().slice(0, 10)}.xlsx`, cab, linhas, 'Uso e saúde');
 }
 
 const nome = p => p.apelido || p.nome_snmp || p.ip;
@@ -145,13 +261,38 @@ function exportarSetor() {
   baixarXlsx(`edificios-${R.mes}.xlsx`, cab, porSetor().map(s => [s.setor, s.imps, s.total, s.pb, s.cor, s.toner, s.trocas, s.suspeitas]), 'Edifícios');
 }
 
-$('#mes').onchange = e => carregar(e.target.value);
+$('#mes').onchange = e => { carregar(e.target.value).then(() => vista === 'saude' && carregarSaude()); };
+document.querySelectorAll('.vistas button').forEach(b => b.onclick = () => trocarVista(b.dataset.v));
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || !R) return;
   if (b.dataset.a === 'xlsImp') exportarImp();
   if (b.dataset.a === 'xlsSetor') exportarSetor();
 });
-carregar();
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]');
+  if (b?.dataset.a === 'xlsSaude' && S) return exportarSaude();
+  if (b?.dataset.a === 'revisao') {
+    if (!confirmarRev(b)) return;
+    b.disabled = true; b.textContent = 'Registrando…';
+    const r = await fetch(`/api/ficha?id=${b.dataset.id}`, { method: 'POST', headers: { 'x-sessao': token, 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'revisao', obs: $('#obsRev')?.value || '' }) });
+    if (r.ok) { $('#msg').className = 'msg on ok'; $('#msg').textContent = 'Revisão geral registrada. O uso para decidir troca conta a partir de hoje.'; await carregarSaude(); }
+    else { const j = await r.json().catch(() => ({})); $('#msg').className = 'msg on erro'; $('#msg').textContent = j.erro || 'Não consegui registrar.'; b.disabled = false; b.textContent = 'Registrar revisão geral'; }
+    return;
+  }
+  const tr = e.target.closest('tr.linhaImp');
+  if (tr && !e.target.closest('a, button, input')) { aberta = aberta === Number(tr.dataset.id) ? null : Number(tr.dataset.id); renderSaude(); }
+});
+// pede uma segunda confirmação no próprio botão (sem janela do navegador)
+function confirmarRev(b) {
+  if (b.dataset.confirma) return true;
+  b.dataset.confirma = '1'; b.textContent = 'Confirmar: peças trocadas';
+  setTimeout(() => { if (b.isConnected) { delete b.dataset.confirma; b.textContent = 'Registrar revisão geral'; } }, 5000);
+  return false;
+}
+// abre na hora com o último relatório guardado e atualiza em seguida
+R = lido('rel:mes'); S = lido('rel:saude');
+trocarVista(vista);
+carregar().then(() => vista === 'saude' && !S && carregarSaude());
 </script>
 </body>
 </html>

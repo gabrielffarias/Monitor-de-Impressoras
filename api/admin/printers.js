@@ -1,6 +1,6 @@
 import { q } from '../../lib/db.js';
 import { json, lerCorpo, rota } from '../../lib/http.js';
-import { ehAdmin } from '../../lib/auth.js';
+import { ehAdmin, usuarioDe } from '../../lib/auth.js';
 
 const IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 const limpa = v => (v === undefined ? undefined : (String(v ?? '').trim() || null));
@@ -67,7 +67,7 @@ export default rota(async (req, res) => {
     if (!id) return json(res, 400, { erro: 'falta ?id=' });
     const b = await lerCorpo(req);
     if (b.ip !== undefined && !IP.test(String(b.ip).trim())) return json(res, 400, { erro: 'IP inválido' });
-    const [antes] = await q('SELECT ip FROM printers WHERE id = $1', [id]);
+    const [antes] = await q('SELECT ip, apelido, setor FROM printers WHERE id = $1', [id]);
     if (!antes) return json(res, 404, { erro: 'não encontrada' });
     try {
       await q(`UPDATE printers SET ip = COALESCE($2, ip),
@@ -85,6 +85,12 @@ export default rota(async (req, res) => {
       if (/unique|duplicate/i.test(e.message)) return json(res, 409, { erro: 'já existe impressora com esse IP' });
       throw e;
     }
+    // histórico do equipamento: mudança de lugar, de nome ou de IP fica na ficha
+    const eu = await usuarioDe(req), mud = [];
+    if (b.setor !== undefined && (limpa(b.setor) || null) !== (antes.setor || null)) mud.push(`edifício: ${antes.setor || '—'} → ${limpa(b.setor) || '—'}`);
+    if (b.apelido !== undefined && (limpa(b.apelido) || null) !== (antes.apelido || null)) mud.push(`local/apelido: ${antes.apelido || '—'} → ${limpa(b.apelido) || '—'}`);
+    if (b.ip && String(b.ip).trim() !== antes.ip) mud.push(`IP: ${antes.ip} → ${String(b.ip).trim()}`);
+    if (mud.length) await q(`INSERT INTO eventos (printer_id, tipo, texto, usuario) VALUES ($1, 'mudanca', $2, $3)`, [id, 'Mudou ' + mud.join(' · '), eu?.nome || null]);
     // Trocou o IP = outra máquina: zera leitura e alertas antigos
     if (b.ip && String(b.ip).trim() !== antes.ip) {
       await q('DELETE FROM leituras WHERE printer_id = $1', [id]);

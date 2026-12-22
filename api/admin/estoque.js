@@ -72,10 +72,12 @@ export default rota(async (req, res) => {
       const modelos = [...new Set((Array.isArray(b.modelos) ? b.modelos : []).map(Number).filter(Boolean))];
       const cad = modelos.length ? await q(`SELECT nome FROM modelos WHERE id = ANY($1::int[]) ORDER BY nome`, [modelos]) : [];
       const compativel = cad.length ? cad.map(m => m.nome).join(', ') : limpa(b.compativel);
-      const vals = [limpa(b.codigo), descricao, tipo, CORES.includes(b.cor) ? b.cor : null, compativel, minimo, nominal, modelos];
-      if (b.id) await q(`UPDATE estoque_itens SET codigo=$2, descricao=$3, tipo=$4, cor=$5, compativel=COALESCE($6, compativel), minimo=$7, rendimento_nominal=$8, modelos=$9::int[] WHERE id=$1`, [b.id, ...vals]);
+      // aceita "85,90", "1.250,00" ou "85.9"
+      const txt = String(b.preco ?? '').trim(), preco = Number(txt.includes(',') ? txt.replace(/\./g, '').replace(',', '.') : txt) > 0 ? Number(txt.includes(',') ? txt.replace(/\./g, '').replace(',', '.') : txt) : null;
+      const vals = [limpa(b.codigo), descricao, tipo, CORES.includes(b.cor) ? b.cor : null, compativel, minimo, nominal, modelos, preco];
+      if (b.id) await q(`UPDATE estoque_itens SET codigo=$2, descricao=$3, tipo=$4, cor=$5, compativel=COALESCE($6, compativel), minimo=$7, rendimento_nominal=$8, modelos=$9::int[], preco=$10 WHERE id=$1`, [b.id, ...vals]);
       else {
-        const [n] = await q(`INSERT INTO estoque_itens (codigo, descricao, tipo, cor, compativel, minimo, rendimento_nominal, modelos) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::int[]) RETURNING id`, vals);
+        const [n] = await q(`INSERT INTO estoque_itens (codigo, descricao, tipo, cor, compativel, minimo, rendimento_nominal, modelos, preco) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::int[],$9) RETURNING id`, vals);
         const ini = parseInt(b.saldo_inicial, 10) || 0;
         if (ini > 0) await q(`INSERT INTO estoque_mov (item_id, qtd, origem, obs, usuario) VALUES ($1, $2, 'ajuste', 'saldo inicial', $3)`, [n.id, ini, eu.nome]);
       }
