@@ -16,7 +16,8 @@
   html, body { background: var(--bg); color: var(--txt); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   body { padding: 1.1vw 1.3vw; font-size: clamp(12px, 0.82vw, 20px); }
   .num { font-variant-numeric: tabular-nums; }
-  .embed body { padding: 2px; font-size: clamp(12px, 0.9vw, 16px); }
+  .embed body { max-width: 1304px; margin: 0 auto; padding: 2px 32px 48px; font-size: 13px; }
+  @media (max-width: 900px) { .embed body { padding: 2px 14px 32px; } }
 
   header { display: flex; align-items: center; gap: 1em; margin-bottom: .9em; flex-wrap: wrap; }
   header h1 { font-size: 1.5em; font-weight: 700; }
